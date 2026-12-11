@@ -1,45 +1,16 @@
 "use client";
 import "./dashboard.css";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { logout } from "../login/actions";
+import { createSubscription, deleteSubscription, updateSubscription } from "./actions";
+import type { Subscription, SubscriptionStatus, BillingCycle } from "../../lib/subscriptions";
 
-type BillingCycle = "Monthly" | "Yearly";
-type SubscriptionStatus = "Active" | "Trial" | "Past due" | "Cancelled";
 type View = "overview" | "subscriptions" | "guardian" | "savings" | "renewals" | "entitlements" | "privacy";
-
-type Subscription = {
-  id: string;
-  name: string;
-  category: string;
-  amount: number;
-  cycle: BillingCycle;
-  nextRenewal: string;
-  lastUsed: string;
-  status: SubscriptionStatus;
-};
-
-const STORAGE_KEY = "subscriptiq.dashboard.v1";
 
 function dateInDays(days: number) {
   const date = new Date();
   date.setDate(date.getDate() + days);
   return date.toISOString().slice(0, 10);
-}
-
-function makeId() {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-function demoSubscriptions(): Subscription[] {
-  return [
-    { id: "demo-netflix", name: "Netflix", category: "Entertainment", amount: 649, cycle: "Monthly", nextRenewal: dateInDays(3), lastUsed: dateInDays(-4), status: "Active" },
-    { id: "demo-spotify", name: "Spotify", category: "Music", amount: 119, cycle: "Monthly", nextRenewal: dateInDays(8), lastUsed: dateInDays(-1), status: "Active" },
-    { id: "demo-google", name: "Google One", category: "Cloud storage", amount: 1300, cycle: "Yearly", nextRenewal: dateInDays(12), lastUsed: dateInDays(-18), status: "Active" },
-    { id: "demo-microsoft", name: "Microsoft 365", category: "Productivity", amount: 4899, cycle: "Yearly", nextRenewal: dateInDays(19), lastUsed: dateInDays(-76), status: "Active" },
-    { id: "demo-prime", name: "Prime Video", category: "Entertainment", amount: 299, cycle: "Monthly", nextRenewal: dateInDays(26), lastUsed: dateInDays(-83), status: "Active" },
-  ];
 }
 
 function money(value: number) {
@@ -97,49 +68,15 @@ const planFeatures = [
   { name: "Usage limits", free: "Standard", pro: "Higher", enterprise: "Custom" },
 ];
 
-export default function DashboardClient({ email }: { email: string }) {
+export default function DashboardClient({ email, initialSubscriptions, storageReady }: { email: string; initialSubscriptions: Subscription[]; storageReady: boolean }) {
   const [view, setView] = useState<View>("overview");
-  const [items, setItems] = useState<Subscription[]>([]);
-  const [hydrated, setHydrated] = useState(false);
-  const [isSample, setIsSample] = useState(true);
+  const [items, setItems] = useState<Subscription[]>(initialSubscriptions);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [showAdd, setShowAdd] = useState(false);
   const [selectedSavings, setSelectedSavings] = useState<string[]>([]);
   const [selectedPlan, setSelectedPlan] = useState<"Free" | "Pro" | "Enterprise">("Pro");
   const [notice, setNotice] = useState("");
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          setItems(parsed as Subscription[]);
-          setIsSample(false);
-        } else {
-          setItems(demoSubscriptions());
-          setIsSample(true);
-        }
-      } else {
-        setItems(demoSubscriptions());
-        setIsSample(true);
-      }
-    } catch {
-      setItems(demoSubscriptions());
-      setIsSample(true);
-    }
-    setHydrated(true);
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-    } catch {
-      setNotice("Your browser could not save this workspace. Check available storage space.");
-    }
-  }, [items, hydrated]);
 
   const activeItems = useMemo(
     () => items.filter((item) => item.status !== "Cancelled"),
@@ -177,14 +114,21 @@ export default function DashboardClient({ email }: { email: string }) {
 
   const currentHeading = navigation.find((entry) => entry.id === view)?.label ?? "Overview";
 
-  function updateItem(id: string, updates: Partial<Subscription>) {
-    setItems((current) => current.map((item) => item.id === id ? { ...item, ...updates } : item));
-    setIsSample(false);
+  async function updateItem(id: string, updates: Partial<Subscription>) {
+    const existing = items.find((item) => item.id === id);
+    if (!existing) return;
+    const next = { ...existing, ...updates };
+    const result = await updateSubscription(id, { lastUsed: next.lastUsed, status: next.status });
+    if (!result.success || !result.subscription) { setNotice(result.error ?? "Update failed."); return; }
+    setItems((current) => current.map((item) => item.id === id ? result.subscription! : item));
+    setNotice(`${next.name} was updated.`);
   }
 
-  function addSubscription(event: FormEvent<HTMLFormElement>) {
+  async function addSubscription(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const name = String(form.get("name") ?? "").trim();
     const category = String(form.get("category") ?? "Other").trim();
     const amount = Number(form.get("amount"));
@@ -197,31 +141,22 @@ export default function DashboardClient({ email }: { email: string }) {
       return;
     }
 
-    const newItem: Subscription = {
-      id: makeId(),
-      name,
-      category: category || "Other",
-      amount,
-      cycle: cycle === "Yearly" ? "Yearly" : "Monthly",
-      nextRenewal,
-      lastUsed,
-      status: "Active",
-    };
-
-    setItems((current) => [newItem, ...current]);
-    setIsSample(false);
+    const result = await createSubscription({ name, category: category || "Other", amount, cycle: cycle === "Yearly" ? "Yearly" : "Monthly", nextRenewal, lastUsed, status: "Active" });
+    if (!result.success || !result.subscription) { setNotice(result.error ?? "Could not save this subscription."); return; }
+    setItems((current) => [result.subscription!, ...current]);
     setShowAdd(false);
-    setNotice(`${name} was added to your workspace.`);
-    event.currentTarget.reset();
+    setNotice(`${name} was saved to your account.`);
+    formElement.reset();
   }
 
-  function removeSubscription(id: string) {
+  async function removeSubscription(id: string) {
     const item = items.find((entry) => entry.id === id);
-    if (!item || !window.confirm(`Remove ${item.name} from this workspace?`)) return;
+    if (!item || !window.confirm(`Permanently remove ${item.name} from your account?`)) return;
+    const result = await deleteSubscription(id);
+    if (!result.success) { setNotice(result.error ?? "Could not remove this subscription."); return; }
     setItems((current) => current.filter((entry) => entry.id !== id));
     setSelectedSavings((current) => current.filter((selected) => selected !== id));
-    setIsSample(false);
-    setNotice(`${item.name} was removed.`);
+    setNotice(`${item.name} was removed from your account.`);
   }
 
   function exportData() {
@@ -233,15 +168,6 @@ export default function DashboardClient({ email }: { email: string }) {
     anchor.click();
     URL.revokeObjectURL(url);
     setNotice("Your subscription data export has been prepared.");
-  }
-
-  function resetWorkspace() {
-    if (!window.confirm("Reset this browser workspace to the sample subscriptions? Your saved local entries will be replaced.")) return;
-    const samples = demoSubscriptions();
-    setItems(samples);
-    setSelectedSavings([]);
-    setIsSample(true);
-    setNotice("The sample workspace has been restored.");
   }
 
   return (
@@ -308,22 +234,18 @@ export default function DashboardClient({ email }: { email: string }) {
               <p>{view === "overview" ? "A clearer picture of what you pay for, use and renew." : pageDescription(view)}</p>
             </div>
             <div className="si-heading-actions">
-              {isSample && <span className="si-demo-badge">SAMPLE DATA</span>}
               <button className="si-primary-button" onClick={() => setShowAdd(true)}><span>＋</span> Add subscription</button>
             </div>
           </div>
 
-          <div className="si-local-notice">
+          <div className={`si-local-notice ${storageReady ? "" : "si-warning-notice"}`}>
             <span>ⓘ</span>
-            <span><strong>Personal workspace preview.</strong> Changes are saved in this browser. Cloud sync and cross-device storage will be connected when the SubscriptIQ database is configured.</span>
+            <span>{storageReady ? <><strong>Cloud workspace connected.</strong> Your subscription records are loaded from your signed-in account and protected by database Row Level Security.</> : <><strong>Database setup required.</strong> The subscriptions table is not available yet. Apply the migration in <code>supabase/migrations</code> before creating or editing records.</>}</span>
           </div>
 
           {notice && <div className="si-toast" role="status"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss">×</button></div>}
 
-          {!hydrated ? (
-            <div className="si-loading">Preparing your workspace…</div>
-          ) : (
-            <>
+          <>
               {view === "overview" && (
                 <>
                   <section className="si-metric-grid">
@@ -414,10 +336,9 @@ export default function DashboardClient({ email }: { email: string }) {
               )}
 
               {view === "privacy" && (
-                <div className="si-stack"><section className="si-panel"><div className="si-panel-heading"><div><h2>Privacy & workspace data</h2><p>Understand what this dashboard stores and manage your local records</p></div><span className="si-panel-tag">DATA CONTROLS</span></div><div className="si-privacy-row"><div><strong>Browser-local workspace</strong><p>Your current subscription list is stored in this browser's local storage. It is not yet synced to Supabase.</p></div><span className="si-status-pill active">LOCAL ONLY</span></div><div className="si-privacy-row"><div><strong>Export your data</strong><p>Download a JSON copy of the subscriptions currently shown in this workspace.</p></div><button className="si-secondary-button" onClick={exportData}>Export JSON</button></div><div className="si-privacy-row"><div><strong>Restore sample workspace</strong><p>Replace the current browser data with the original sample subscriptions.</p></div><button className="si-danger-button" onClick={resetWorkspace}>Reset sample data</button></div><p className="si-footnote">This browser-local prototype does not send subscription records to a server. Before multi-device use, we will connect a user-owned Supabase table with Row Level Security.</p></section></div>
+                <div className="si-stack"><section className="si-panel"><div className="si-panel-heading"><div><h2>Privacy & workspace data</h2><p>Understand what this dashboard stores and manage your local records</p></div><span className="si-panel-tag">DATA CONTROLS</span></div><div className="si-privacy-row"><div><strong>Account-backed workspace</strong><p>Your subscription records are stored in Supabase and scoped to your authenticated account by Row Level Security.</p></div><span className={`si-status-pill ${storageReady ? "active" : "past-due"}`}>{storageReady ? "CLOUD DATA" : "SETUP REQUIRED"}</span></div><div className="si-privacy-row"><div><strong>Export your data</strong><p>Download a JSON copy of the subscriptions currently shown in this workspace.</p></div><button className="si-secondary-button" onClick={exportData}>Export JSON</button></div><p className="si-footnote">SubscriptIQ does not automatically cancel subscriptions or infer provider-side usage. Guardian signals are decision-support indicators based on information you enter.</p></section></div>
               )}
-            </>
-          )}
+          </>
           <footer className="si-footer"><span>SubscriptIQ · Subscription intelligence</span><span>Understand subscriptions. Eliminate waste. Control access.</span></footer>
         </div>
       </main>
