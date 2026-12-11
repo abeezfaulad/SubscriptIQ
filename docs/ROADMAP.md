@@ -25,7 +25,8 @@
 - [x] Replace the dashboard's local-only source of truth with server-loaded Supabase records.
 - [ ] Apply the migration to the connected Supabase project and verify the resulting schema.
 - [ ] Run two-account RLS isolation tests and verify cross-device behavior.
-- [ ] Provide and verify a safe import path for existing browser-local records.
+- [x] Add a guarded one-time import path for valid existing browser-local records; remove the browser copy only after successful persistence.
+- [ ] Verify the legacy import path with representative and malformed browser data.
 - [ ] Test that users cannot read or change another user's records.
 
 ## Phase 4 — Subscription intelligence improvements
