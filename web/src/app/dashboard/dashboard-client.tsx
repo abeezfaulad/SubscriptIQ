@@ -127,7 +127,6 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
 
   async function addSubscription(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    event.preventDefault();
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const name = String(form.get("name") ?? "").trim();
