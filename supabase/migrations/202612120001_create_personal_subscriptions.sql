@@ -27,12 +27,12 @@ create or replace function public.set_subscriptiq_subscription_updated_at()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $subscriptiq$
 begin
   new.updated_at = now();
   return new;
 end;
-$;
+$subscriptiq$;
 
 drop trigger if exists subscriptions_set_updated_at on public.subscriptions;
 create trigger subscriptions_set_updated_at
