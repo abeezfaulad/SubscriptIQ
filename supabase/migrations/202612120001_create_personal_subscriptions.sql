@@ -23,6 +23,22 @@ create index if not exists subscriptions_user_renewal_idx
 create index if not exists subscriptions_user_category_idx
   on public.subscriptions (user_id, category);
 
+create or replace function public.set_subscriptiq_subscription_updated_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  new.updated_at = now();
+  return new;
+end;
+$;
+
+drop trigger if exists subscriptions_set_updated_at on public.subscriptions;
+create trigger subscriptions_set_updated_at
+  before update on public.subscriptions
+  for each row execute function public.set_subscriptiq_subscription_updated_at();
+
 alter table public.subscriptions enable row level security;
 
 drop policy if exists "Users can read their own subscriptions" on public.subscriptions;
