@@ -93,7 +93,7 @@ export async function updateSubscription(id: string, updates: SubscriptionInput)
 }
 
 export async function deleteSubscription(id: string): Promise<{ success: boolean; error?: string }> {
-  if (!id || id.length > 80) return { success: false, error: "Invalid subscription identifier." };
+  if (!validSubscriptionId(id)) return { success: false, error: "Invalid subscription identifier." };
   const auth = await authenticatedClient();
   if ("error" in auth) return { success: false, error: auth.error };
 
