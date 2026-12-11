@@ -14,14 +14,19 @@ function validDate(value: string) {
 }
 
 function validate(input: SubscriptionInput): string | null {
-  if (!input.name.trim() || input.name.trim().length > 80) return "Enter a service name between 1 and 80 characters.";
-  if (!input.category.trim() || input.category.trim().length > 60) return "Enter a valid category.";
-  if (!Number.isFinite(input.amount) || input.amount <= 0 || input.amount > 1_000_000_000) return "Enter a valid positive amount.";
+  if (!input || typeof input !== "object") return "Invalid subscription data.";
+  if (typeof input.name !== "string" || !input.name.trim() || input.name.trim().length > 80) return "Enter a service name between 1 and 80 characters.";
+  if (typeof input.category !== "string" || !input.category.trim() || input.category.trim().length > 60) return "Enter a valid category.";
+  if (typeof input.amount !== "number" || !Number.isFinite(input.amount) || input.amount <= 0 || input.amount > 1_000_000_000) return "Enter a valid positive amount.";
   if (input.cycle !== "Monthly" && input.cycle !== "Yearly") return "Choose a supported billing cycle.";
-  if (!validDate(input.nextRenewal)) return "Enter a valid next renewal date.";
-  if (input.lastUsed && !validDate(input.lastUsed)) return "Enter a valid last-used date.";
+  if (typeof input.nextRenewal !== "string" || !validDate(input.nextRenewal)) return "Enter a valid next renewal date.";
+  if (typeof input.lastUsed !== "string" || (input.lastUsed !== "" && !validDate(input.lastUsed))) return "Enter a valid last-used date.";
   if (!["Active", "Trial", "Past due", "Cancelled"].includes(input.status)) return "Choose a supported status.";
   return null;
+}
+
+function validSubscriptionId(id: unknown): id is string {
+  return typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
 }
 
 async function authenticatedClient() {
@@ -59,7 +64,7 @@ export async function createSubscription(input: SubscriptionInput): Promise<{ su
 }
 
 export async function updateSubscription(id: string, updates: SubscriptionInput): Promise<{ success: boolean; subscription?: Subscription; error?: string }> {
-  if (!id || id.length > 80) return { success: false, error: "Invalid subscription identifier." };
+  if (!validSubscriptionId(id)) return { success: false, error: "Invalid subscription identifier." };
   const invalid = validate(updates);
   if (invalid) return { success: false, error: invalid };
   const auth = await authenticatedClient();
