@@ -187,7 +187,9 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
       return;
     }
     setIsImporting(true);
-    const result = await importLegacySubscriptions(parsed);
+    let result: Awaited<ReturnType<typeof importLegacySubscriptions>>;
+    try { result = await importLegacySubscriptions(parsed); }
+    catch { setIsImporting(false); setNotice("Import failed unexpectedly. Your local copy has been kept."); return; }
     setIsImporting(false);
     if (!result.success || !result.subscriptions) { setNotice(result.error ?? "Import failed. Your local copy has been kept."); return; }
     window.localStorage.removeItem(storageKey);
@@ -256,7 +258,7 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
         <header className="si-topbar">
           <div className="si-breadcrumb"><span>Workspace</span><span>/</span><strong>{currentHeading}</strong></div>
           <div className="si-top-actions">
-            <span className="si-live-indicator"><i /> All systems operational</span>
+            <span className="si-live-indicator"><i /> {storageReady ? "Cloud data connected" : "Database setup required"}</span>
             <button className="si-icon-button" title="Privacy and data" onClick={() => setView("privacy")}>⚙</button>
             <span className="si-top-avatar">{email.slice(0, 1).toUpperCase()}</span>
           </div>
@@ -270,7 +272,7 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
               <p>{view === "overview" ? "A clearer picture of what you pay for, use and renew." : pageDescription(view)}</p>
             </div>
             <div className="si-heading-actions">
-              <button className="si-primary-button" onClick={() => { setEditingItem(null); setShowAdd(true); }}><span>＋</span> Add subscription</button>
+              <button className="si-primary-button" disabled={!storageReady} onClick={() => { setEditingItem(null); setShowAdd(true); }}><span>＋</span> Add subscription</button>
             </div>
           </div>
 
