@@ -103,3 +103,34 @@ export async function deleteSubscription(id: string): Promise<{ success: boolean
   revalidatePath("/dashboard");
   return { success: true };
 }
+
+export async function importLegacySubscriptions(records: SubscriptionInput[]): Promise<{ success: boolean; subscriptions?: Subscription[]; error?: string }> {
+  if (!Array.isArray(records) || records.length === 0 || records.length > 250) {
+    return { success: false, error: "Choose between 1 and 250 valid browser records to import." };
+  }
+  for (const record of records) {
+    const invalid = validate(record);
+    if (invalid) return { success: false, error: invalid };
+  }
+  const auth = await authenticatedClient();
+  if ("error" in auth) return { success: false, error: auth.error };
+
+  const { data, error } = await auth.supabase
+    .from("subscriptions")
+    .insert(records.map((record) => ({
+      user_id: auth.userId,
+      name: record.name.trim(),
+      category: record.category.trim(),
+      amount: record.amount,
+      currency: "INR",
+      billing_cycle: record.cycle === "Yearly" ? "yearly" : "monthly",
+      next_renewal_at: record.nextRenewal,
+      last_used_at: record.lastUsed || null,
+      status: record.status === "Trial" ? "trial" : record.status === "Past due" ? "past_due" : record.status === "Cancelled" ? "cancelled" : "active",
+    })))
+    .select(columns);
+
+  if (error || !data) return { success: false, error: "The previous browser records could not be imported. Your local copy has been kept unchanged." };
+  revalidatePath("/dashboard");
+  return { success: true, subscriptions: data.map(toSubscription) };
+}
