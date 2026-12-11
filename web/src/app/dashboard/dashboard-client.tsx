@@ -2,10 +2,19 @@
 import "./dashboard.css";
 import { useMemo, useState, type FormEvent } from "react";
 import { logout } from "../login/actions";
-import { createSubscription, deleteSubscription, updateSubscription } from "./actions";
-import type { Subscription, SubscriptionStatus, BillingCycle } from "../../lib/subscriptions";
+import { createSubscription, deleteSubscription, updateSubscription, importLegacySubscriptions } from "./actions";
+import type { Subscription, SubscriptionInput, SubscriptionStatus, BillingCycle } from "../../lib/subscriptions";
 
 type View = "overview" | "subscriptions" | "guardian" | "savings" | "renewals" | "entitlements" | "privacy";
+
+function isLegacySubscription(value: unknown): value is SubscriptionInput {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.name === "string" && typeof item.category === "string" &&
+    typeof item.amount === "number" && (item.cycle === "Monthly" || item.cycle === "Yearly") &&
+    typeof item.nextRenewal === "string" && typeof item.lastUsed === "string" &&
+    (item.status === "Active" || item.status === "Trial" || item.status === "Past due" || item.status === "Cancelled");
+}
 
 function dateInDays(days: number) {
   const date = new Date();
@@ -75,6 +84,7 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
   const [statusFilter, setStatusFilter] = useState("All");
   const [showAdd, setShowAdd] = useState(false);
   const [editingItem, setEditingItem] = useState<Subscription | null>(null);
+  const [isImporting, setIsImporting] = useState(false);
   const [selectedSavings, setSelectedSavings] = useState<string[]>([]);
   const [selectedPlan, setSelectedPlan] = useState<"Free" | "Pro" | "Enterprise">("Pro");
   const [notice, setNotice] = useState("");
@@ -164,6 +174,25 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
     setItems((current) => current.filter((entry) => entry.id !== id));
     setSelectedSavings((current) => current.filter((selected) => selected !== id));
     setNotice(`${item.name} was removed from your account.`);
+  }
+
+  async function importLegacyData() {
+    const storageKey = "subscriptiq.dashboard.v1";
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) { setNotice("No previous browser workspace was found on this device."); return; }
+    let parsed: unknown;
+    try { parsed = JSON.parse(raw); } catch { setNotice("The previous browser data is not valid JSON. The original copy has been kept."); return; }
+    if (!Array.isArray(parsed) || parsed.length === 0 || parsed.length > 250 || !parsed.every(isLegacySubscription)) {
+      setNotice("The previous browser data contains unsupported records. The original copy has been kept.");
+      return;
+    }
+    setIsImporting(true);
+    const result = await importLegacySubscriptions(parsed);
+    setIsImporting(false);
+    if (!result.success || !result.subscriptions) { setNotice(result.error ?? "Import failed. Your local copy has been kept."); return; }
+    window.localStorage.removeItem(storageKey);
+    setItems((current) => [...result.subscriptions!, ...current]);
+    setNotice(`Imported ${result.subscriptions.length} subscriptions from this browser.`);
   }
 
   function exportData() {
@@ -343,7 +372,7 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
               )}
 
               {view === "privacy" && (
-                <div className="si-stack"><section className="si-panel"><div className="si-panel-heading"><div><h2>Privacy & workspace data</h2><p>Understand what this dashboard stores and manage your local records</p></div><span className="si-panel-tag">DATA CONTROLS</span></div><div className="si-privacy-row"><div><strong>Account-backed workspace</strong><p>Your subscription records are stored in Supabase and scoped to your authenticated account by Row Level Security.</p></div><span className={`si-status-pill ${storageReady ? "active" : "past-due"}`}>{storageReady ? "CLOUD DATA" : "SETUP REQUIRED"}</span></div><div className="si-privacy-row"><div><strong>Export your data</strong><p>Download a JSON copy of the subscriptions currently shown in this workspace.</p></div><button className="si-secondary-button" onClick={exportData}>Export JSON</button></div><p className="si-footnote">SubscriptIQ does not automatically cancel subscriptions or infer provider-side usage. Guardian signals are decision-support indicators based on information you enter.</p></section></div>
+                <div className="si-stack"><section className="si-panel"><div className="si-panel-heading"><div><h2>Privacy & workspace data</h2><p>Understand what this dashboard stores and manage your local records</p></div><span className="si-panel-tag">DATA CONTROLS</span></div><div className="si-privacy-row"><div><strong>Account-backed workspace</strong><p>Your subscription records are stored in Supabase and scoped to your authenticated account by Row Level Security.</p></div><span className={`si-status-pill ${storageReady ? "active" : "past-due"}`}>{storageReady ? "CLOUD DATA" : "SETUP REQUIRED"}</span></div><div className="si-privacy-row"><div><strong>Export your data</strong><p>Download a JSON copy of the subscriptions currently shown in this workspace.</p></div><button className="si-secondary-button" onClick={exportData}>Export JSON</button></div><div className="si-privacy-row"><div><strong>Import previous browser data</strong><p>Move your older SubscriptIQ local workspace into this account. The browser copy is removed only after the database confirms a successful import.</p></div><button className="si-secondary-button" onClick={importLegacyData} disabled={isImporting || !storageReady}>{isImporting ? "Importing…" : "Import browser data"}</button></div><p className="si-footnote">SubscriptIQ does not automatically cancel subscriptions or infer provider-side usage. Guardian signals are decision-support indicators based on information you enter.</p></section></div>
               )}
           </>
           <footer className="si-footer"><span>SubscriptIQ · Subscription intelligence</span><span>Understand subscriptions. Eliminate waste. Control access.</span></footer>
