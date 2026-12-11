@@ -11,7 +11,7 @@ Apply `supabase/migrations/202612120001_create_personal_subscriptions.sql` to th
 - New records are written through authenticated Next.js Server Actions.
 - Update and delete operations include the authenticated user ID as a filter; PostgreSQL RLS independently enforces ownership.
 - The database is authoritative. The dashboard no longer writes subscription data to browser local storage.
-- A one-time import action can transfer valid records from the legacy `subscriptiq.dashboard.v1` browser key. The key is removed only after the database confirms the import succeeded; failed imports leave the original copy intact.
+- A one-time import action can transfer valid records from the legacy `subscriptiq.dashboard.v1` browser key. Seeded demo rows (whose IDs begin with `demo-`) are excluded from import. The key is removed only after the database confirms the import succeeded; failed imports leave the original copy intact.
 - Sample/demo records are not silently inserted into a real account.
 - Export downloads the records currently loaded for the signed-in account.
 - Currency is currently fixed to INR in the MVP. Multi-currency support requires an explicit conversion and reporting policy.
