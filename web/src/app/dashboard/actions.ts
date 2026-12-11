@@ -58,16 +58,21 @@ export async function createSubscription(input: SubscriptionInput): Promise<{ su
   return { success: true, subscription: toSubscription(data) };
 }
 
-export async function updateSubscription(id: string, updates: Pick<Subscription, "lastUsed" | "status">): Promise<{ success: boolean; subscription?: Subscription; error?: string }> {
+export async function updateSubscription(id: string, updates: SubscriptionInput): Promise<{ success: boolean; subscription?: Subscription; error?: string }> {
   if (!id || id.length > 80) return { success: false, error: "Invalid subscription identifier." };
-  if (updates.lastUsed && !validDate(updates.lastUsed)) return { success: false, error: "Enter a valid last-used date." };
-  if (!["Active", "Trial", "Past due", "Cancelled"].includes(updates.status)) return { success: false, error: "Invalid subscription status." };
+  const invalid = validate(updates);
+  if (invalid) return { success: false, error: invalid };
   const auth = await authenticatedClient();
   if ("error" in auth) return { success: false, error: auth.error };
 
   const { data, error } = await auth.supabase
     .from("subscriptions")
     .update({
+      name: updates.name.trim(),
+      category: updates.category.trim(),
+      amount: updates.amount,
+      billing_cycle: updates.cycle === "Yearly" ? "yearly" : "monthly",
+      next_renewal_at: updates.nextRenewal,
       last_used_at: updates.lastUsed || null,
       status: updates.status === "Trial" ? "trial" : updates.status === "Past due" ? "past_due" : updates.status === "Cancelled" ? "cancelled" : "active",
       updated_at: new Date().toISOString(),
