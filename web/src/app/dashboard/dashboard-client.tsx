@@ -74,6 +74,7 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [showAdd, setShowAdd] = useState(false);
+  const [editingItem, setEditingItem] = useState<Subscription | null>(null);
   const [selectedSavings, setSelectedSavings] = useState<string[]>([]);
   const [selectedPlan, setSelectedPlan] = useState<"Free" | "Pro" | "Enterprise">("Pro");
   const [notice, setNotice] = useState("");
@@ -118,7 +119,7 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
     const existing = items.find((item) => item.id === id);
     if (!existing) return;
     const next = { ...existing, ...updates };
-    const result = await updateSubscription(id, { lastUsed: next.lastUsed, status: next.status });
+    const result = await updateSubscription(id, { name: next.name, category: next.category, amount: next.amount, cycle: next.cycle, nextRenewal: next.nextRenewal, lastUsed: next.lastUsed, status: next.status });
     if (!result.success || !result.subscription) { setNotice(result.error ?? "Update failed."); return; }
     setItems((current) => current.map((item) => item.id === id ? result.subscription! : item));
     setNotice(`${next.name} was updated.`);
@@ -135,17 +136,24 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
     const cycle = String(form.get("cycle")) as BillingCycle;
     const nextRenewal = String(form.get("nextRenewal") ?? "");
     const lastUsed = String(form.get("lastUsed") ?? "");
+    const status = String(form.get("status") ?? editingItem?.status ?? "Active") as SubscriptionStatus;
 
     if (!name || !Number.isFinite(amount) || amount <= 0 || !nextRenewal) {
       setNotice("Add a name, a valid price and the next renewal date.");
       return;
     }
 
-    const result = await createSubscription({ name, category: category || "Other", amount, cycle: cycle === "Yearly" ? "Yearly" : "Monthly", nextRenewal, lastUsed, status: "Active" });
+    const input = { name, category: category || "Other", amount, cycle: cycle === "Yearly" ? "Yearly" as const : "Monthly" as const, nextRenewal, lastUsed, status };
+    const result = editingItem
+      ? await updateSubscription(editingItem.id, input)
+      : await createSubscription(input);
     if (!result.success || !result.subscription) { setNotice(result.error ?? "Could not save this subscription."); return; }
-    setItems((current) => [result.subscription!, ...current]);
+    setItems((current) => editingItem
+      ? current.map((item) => item.id === editingItem.id ? result.subscription! : item)
+      : [result.subscription!, ...current]);
     setShowAdd(false);
-    setNotice(`${name} was saved to your account.`);
+    setNotice(editingItem ? `${name} was updated.` : `${name} was saved to your account.`);
+    setEditingItem(null);
     formElement.reset();
   }
 
@@ -234,7 +242,7 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
               <p>{view === "overview" ? "A clearer picture of what you pay for, use and renew." : pageDescription(view)}</p>
             </div>
             <div className="si-heading-actions">
-              <button className="si-primary-button" onClick={() => setShowAdd(true)}><span>＋</span> Add subscription</button>
+              <button className="si-primary-button" onClick={() => { setEditingItem(null); setShowAdd(true); }}><span>＋</span> Add subscription</button>
             </div>
           </div>
 
@@ -288,7 +296,7 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
 
                   <section className="si-panel si-table-panel">
                     <div className="si-panel-heading"><div><h2>Your subscriptions</h2><p>A quick view of everything you track</p></div><button className="si-text-button" onClick={() => setView("subscriptions")}>Manage subscriptions →</button></div>
-                    <SubscriptionTable items={items.slice(0, 5)} onMarkUsed={(item) => updateItem(item.id, { lastUsed: dateInDays(0) })} onRemove={removeSubscription} />
+                    <SubscriptionTable items={items.slice(0, 5)} onMarkUsed={(item) => updateItem(item.id, { lastUsed: dateInDays(0) })} onRemove={removeSubscription} onEdit={(item) => { setEditingItem(item); setShowAdd(true); }} />
                   </section>
                 </>
               )}
@@ -296,7 +304,7 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
               {view === "subscriptions" && (
                 <section className="si-panel si-table-panel">
                   <div className="si-toolbar"><div className="si-search-wrap"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search subscriptions or categories…" /></div><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter by status"><option>All</option><option>Active</option><option>Trial</option><option>Past due</option><option>Cancelled</option></select></div>
-                  <SubscriptionTable items={filteredItems} onMarkUsed={(item) => updateItem(item.id, { lastUsed: dateInDays(0) })} onRemove={removeSubscription} />
+                  <SubscriptionTable items={filteredItems} onMarkUsed={(item) => updateItem(item.id, { lastUsed: dateInDays(0) })} onRemove={removeSubscription} onEdit={(item) => { setEditingItem(item); setShowAdd(true); }} />
                   {filteredItems.length === 0 && <EmptyState title="No matching subscriptions" body="Try another search or add a subscription to your workspace." />}
                 </section>
               )}
@@ -343,7 +351,7 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
         </div>
       </main>
 
-      {showAdd && <div className="si-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowAdd(false); }}><section className="si-modal" role="dialog" aria-modal="true" aria-labelledby="si-add-title"><div className="si-modal-heading"><div><span className="si-eyebrow">WORKSPACE</span><h2 id="si-add-title">Add a subscription</h2><p>Track a recurring service and its next renewal.</p></div><button className="si-modal-close" onClick={() => setShowAdd(false)} aria-label="Close">×</button></div><form onSubmit={addSubscription} className="si-form"><label>Service name<input name="name" placeholder="e.g. Streaming service" required maxLength={80} /></label><div className="si-form-row"><label>Category<select name="category"><option>Entertainment</option><option>Music</option><option>Cloud storage</option><option>Productivity</option><option>Design</option><option>Education</option><option>Utilities</option><option>Other</option></select></label><label>Price (₹)<input name="amount" type="number" min="1" step="0.01" placeholder="499" required /></label></div><div className="si-form-row"><label>Billing cycle<select name="cycle"><option>Monthly</option><option>Yearly</option></select></label><label>Next renewal<input name="nextRenewal" type="date" min="2020-01-01" defaultValue={dateInDays(30)} required /></label></div><label>Last used<input name="lastUsed" type="date" defaultValue={dateInDays(0)} /></label><div className="si-form-actions"><button type="button" className="si-secondary-button" onClick={() => setShowAdd(false)}>Cancel</button><button type="submit" className="si-primary-button">Save subscription</button></div></form></section></div>}
+      {showAdd && <div className="si-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowAdd(false); }}><section className="si-modal" role="dialog" aria-modal="true" aria-labelledby="si-add-title"><div className="si-modal-heading"><div><span className="si-eyebrow">WORKSPACE</span><h2 id="si-add-title">{editingItem ? "Edit subscription" : "Add a subscription"}</h2><p>{editingItem ? "Update the details for this recurring service." : "Track a recurring service and its next renewal."}</p></div><button className="si-modal-close" onClick={() => setShowAdd(false)} aria-label="Close">×</button></div><form onSubmit={addSubscription} className="si-form"><label>Service name<input name="name" defaultValue={editingItem?.name ?? ""} placeholder="e.g. Streaming service" required maxLength={80} /></label><div className="si-form-row"><label>Category<input name="category" defaultValue={editingItem?.category ?? "Entertainment"} placeholder="e.g. Entertainment" required maxLength={60} /></label><label>Price (₹)<input name="amount" type="number" min="0.01" max="1000000000" step="0.01" defaultValue={editingItem?.amount ?? ""} placeholder="499" required /></label></div><div className="si-form-row"><label>Billing cycle<select name="cycle" defaultValue={editingItem?.cycle ?? "Monthly"}><option>Monthly</option><option>Yearly</option></select></label><label>Next renewal<input name="nextRenewal" type="date" defaultValue={editingItem?.nextRenewal ?? dateInDays(30)} required /></label></div><div className="si-form-row"><label>Last used<input name="lastUsed" type="date" defaultValue={editingItem?.lastUsed ?? dateInDays(0)} /></label>{editingItem && <label>Status<select name="status" defaultValue={editingItem.status}><option>Active</option><option>Trial</option><option>Past due</option><option>Cancelled</option></select></label>}</div><div className="si-form-actions"><button type="button" className="si-secondary-button" onClick={() => { setShowAdd(false); setEditingItem(null); }}>Cancel</button><button type="submit" className="si-primary-button">{editingItem ? "Save changes" : "Save subscription"}</button></div></form></section></div>}
     </div>
   );
 }
@@ -369,7 +377,7 @@ function EmptyState({ title, body }: { title: string; body: string }) {
   return <div className="si-empty"><span>◌</span><strong>{title}</strong><p>{body}</p></div>;
 }
 
-function SubscriptionTable({ items, onMarkUsed, onRemove }: { items: Subscription[]; onMarkUsed: (item: Subscription) => void; onRemove: (id: string) => void }) {
+function SubscriptionTable({ items, onMarkUsed, onRemove, onEdit }: { items: Subscription[]; onMarkUsed: (item: Subscription) => void; onRemove: (id: string) => void; onEdit: (item: Subscription) => void }) {
   if (items.length === 0) return <EmptyState title="No subscriptions yet" body="Add your first subscription to start understanding your recurring spend." />;
-  return <div className="si-table-wrap"><table className="si-table"><thead><tr><th>SERVICE</th><th>CATEGORY</th><th>PRICE</th><th>NEXT RENEWAL</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td><span className="si-table-service"><span className="si-service-icon">{item.name.slice(0, 1).toUpperCase()}</span><strong>{item.name}</strong></span></td><td>{item.category}</td><td><strong>{money(item.amount)}</strong><small className="si-table-subtext">/{item.cycle.toLowerCase()}</small></td><td>{formatDate(item.nextRenewal)}</td><td><span className={`si-status-pill ${statusClass(item.status)}`}>{item.status}</span></td><td><div className="si-row-actions"><button title="Mark as used today" onClick={() => onMarkUsed(item)}>Used today</button><button className="si-remove-action" title="Remove subscription" onClick={() => onRemove(item.id)}>Remove</button></div></td></tr>)}</tbody></table></div>;
+  return <div className="si-table-wrap"><table className="si-table"><thead><tr><th>SERVICE</th><th>CATEGORY</th><th>PRICE</th><th>NEXT RENEWAL</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td><span className="si-table-service"><span className="si-service-icon">{item.name.slice(0, 1).toUpperCase()}</span><strong>{item.name}</strong></span></td><td>{item.category}</td><td><strong>{money(item.amount)}</strong><small className="si-table-subtext">/{item.cycle.toLowerCase()}</small></td><td>{formatDate(item.nextRenewal)}</td><td><span className={`si-status-pill ${statusClass(item.status)}`}>{item.status}</span></td><td><div className="si-row-actions"><button title="Edit subscription" onClick={() => onEdit(item)}>Edit</button><button title="Mark as used today" onClick={() => onMarkUsed(item)}>Used today</button><button className="si-remove-action" title="Remove subscription" onClick={() => onRemove(item.id)}>Remove</button></div></td></tr>)}</tbody></table></div>;
 }
