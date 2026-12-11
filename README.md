@@ -4,7 +4,7 @@
 
 SubscriptIQ helps people understand recurring subscriptions, identify potentially wasted spending, compare overlapping services, plan renewals, and estimate savings. Its business-facing direction adds subscription plans and feature entitlements for SaaS providers.
 
-> **Project status:** The current dashboard is an MVP frontend. Subscription records and dashboard interactions currently use browser-local storage. Supabase authentication is being integrated, but subscription cloud persistence, organization workspaces, billing integrations, and production entitlement enforcement must be implemented and verified separately.
+> **Project status:** The dashboard now has a Supabase-backed personal subscription data path on the `feat/full-stack-subscription-workspace` branch. The SQL migration must still be applied to the target Supabase project and the full application must pass build, runtime, RLS-isolation, authentication, and production checks before this work is considered production-ready. Organization workspaces, live B2B entitlement enforcement, billing integrations, and provider-side subscription integrations remain future work.
 
 ## Product areas
 
@@ -22,7 +22,7 @@ SubscriptIQ helps people understand recurring subscriptions, identify potentiall
 - React and TypeScript
 - Tailwind CSS and project-specific CSS
 - Supabase Auth using `@supabase/ssr` and `@supabase/supabase-js`
-- Supabase PostgreSQL and Row Level Security (planned for persistent subscription data)
+- Supabase PostgreSQL and Row Level Security for personal subscription records (migration supplied; application pending)
 - Vercel deployment
 
 ## Local development
@@ -56,6 +56,7 @@ git diff --check
 - [Dashboard UI and navigation](docs/DASHBOARD_UI.md)
 - [Development and deployment](docs/DEVELOPMENT.md)
 - [Data model and security](docs/DATA_MODEL_AND_SECURITY.md)
+- [Persistent workspace setup](docs/PERSISTENT_WORKSPACE.md)
 - [Known limitations](docs/KNOWN_LIMITATIONS.md)
 - [Roadmap](docs/ROADMAP.md)
 
