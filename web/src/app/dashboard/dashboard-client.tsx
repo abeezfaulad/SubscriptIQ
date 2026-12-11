@@ -182,7 +182,7 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
     if (!raw) { setNotice("No previous browser workspace was found on this device."); return; }
     let parsed: unknown;
     try { parsed = JSON.parse(raw); } catch { setNotice("The previous browser data is not valid JSON. The original copy has been kept."); return; }
-    if (!Array.isArray(parsed) || parsed.length === 0 || parsed.length > 250) {
+    if (!Array.isArray(parsed) || parsed.length === 0 || parsed.length > 500) {
       setNotice("The previous browser data contains unsupported records. The original copy has been kept.");
       return;
     }
@@ -195,7 +195,7 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
       setNotice("This browser contains only sample subscriptions; there is no personal data to import.");
       return;
     }
-    if (!candidates.every(isLegacySubscription)) {
+    if (candidates.length > 250 || !candidates.every(isLegacySubscription)) {
       setNotice("The previous browser data contains unsupported records. The original copy has been kept.");
       return;
     }
