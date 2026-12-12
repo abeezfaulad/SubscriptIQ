@@ -1,45 +1,25 @@
 "use client";
 import "./dashboard.css";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { logout } from "../login/actions";
+import { createSubscription, deleteSubscription, updateSubscription, importLegacySubscriptions } from "./actions";
+import type { Subscription, SubscriptionInput, SubscriptionStatus, BillingCycle } from "../../lib/subscriptions";
 
-type BillingCycle = "Monthly" | "Yearly";
-type SubscriptionStatus = "Active" | "Trial" | "Past due" | "Cancelled";
 type View = "overview" | "subscriptions" | "guardian" | "savings" | "renewals" | "entitlements" | "privacy";
 
-type Subscription = {
-  id: string;
-  name: string;
-  category: string;
-  amount: number;
-  cycle: BillingCycle;
-  nextRenewal: string;
-  lastUsed: string;
-  status: SubscriptionStatus;
-};
-
-const STORAGE_KEY = "subscriptiq.dashboard.v1";
+function isLegacySubscription(value: unknown): value is SubscriptionInput {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.name === "string" && typeof item.category === "string" &&
+    typeof item.amount === "number" && (item.cycle === "Monthly" || item.cycle === "Yearly") &&
+    typeof item.nextRenewal === "string" && typeof item.lastUsed === "string" &&
+    (item.status === "Active" || item.status === "Trial" || item.status === "Past due" || item.status === "Cancelled");
+}
 
 function dateInDays(days: number) {
   const date = new Date();
   date.setDate(date.getDate() + days);
   return date.toISOString().slice(0, 10);
-}
-
-function makeId() {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-function demoSubscriptions(): Subscription[] {
-  return [
-    { id: "demo-netflix", name: "Netflix", category: "Entertainment", amount: 649, cycle: "Monthly", nextRenewal: dateInDays(3), lastUsed: dateInDays(-4), status: "Active" },
-    { id: "demo-spotify", name: "Spotify", category: "Music", amount: 119, cycle: "Monthly", nextRenewal: dateInDays(8), lastUsed: dateInDays(-1), status: "Active" },
-    { id: "demo-google", name: "Google One", category: "Cloud storage", amount: 1300, cycle: "Yearly", nextRenewal: dateInDays(12), lastUsed: dateInDays(-18), status: "Active" },
-    { id: "demo-microsoft", name: "Microsoft 365", category: "Productivity", amount: 4899, cycle: "Yearly", nextRenewal: dateInDays(19), lastUsed: dateInDays(-76), status: "Active" },
-    { id: "demo-prime", name: "Prime Video", category: "Entertainment", amount: 299, cycle: "Monthly", nextRenewal: dateInDays(26), lastUsed: dateInDays(-83), status: "Active" },
-  ];
 }
 
 function money(value: number) {
@@ -97,49 +77,18 @@ const planFeatures = [
   { name: "Usage limits", free: "Standard", pro: "Higher", enterprise: "Custom" },
 ];
 
-export default function DashboardClient({ email }: { email: string }) {
+export default function DashboardClient({ email, initialSubscriptions, storageReady }: { email: string; initialSubscriptions: Subscription[]; storageReady: boolean }) {
   const [view, setView] = useState<View>("overview");
-  const [items, setItems] = useState<Subscription[]>([]);
-  const [hydrated, setHydrated] = useState(false);
-  const [isSample, setIsSample] = useState(true);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [items, setItems] = useState<Subscription[]>(initialSubscriptions);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [showAdd, setShowAdd] = useState(false);
+  const [editingItem, setEditingItem] = useState<Subscription | null>(null);
+  const [isImporting, setIsImporting] = useState(false);
   const [selectedSavings, setSelectedSavings] = useState<string[]>([]);
   const [selectedPlan, setSelectedPlan] = useState<"Free" | "Pro" | "Enterprise">("Pro");
   const [notice, setNotice] = useState("");
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          setItems(parsed as Subscription[]);
-          setIsSample(false);
-        } else {
-          setItems(demoSubscriptions());
-          setIsSample(true);
-        }
-      } else {
-        setItems(demoSubscriptions());
-        setIsSample(true);
-      }
-    } catch {
-      setItems(demoSubscriptions());
-      setIsSample(true);
-    }
-    setHydrated(true);
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-    } catch {
-      setNotice("Your browser could not save this workspace. Check available storage space.");
-    }
-  }, [items, hydrated]);
 
   const activeItems = useMemo(
     () => items.filter((item) => item.status !== "Cancelled"),
@@ -177,51 +126,89 @@ export default function DashboardClient({ email }: { email: string }) {
 
   const currentHeading = navigation.find((entry) => entry.id === view)?.label ?? "Overview";
 
-  function updateItem(id: string, updates: Partial<Subscription>) {
-    setItems((current) => current.map((item) => item.id === id ? { ...item, ...updates } : item));
-    setIsSample(false);
+  async function updateItem(id: string, updates: Partial<Subscription>) {
+    const existing = items.find((item) => item.id === id);
+    if (!existing) return;
+    const next = { ...existing, ...updates };
+    const result = await updateSubscription(id, { name: next.name, category: next.category, amount: next.amount, cycle: next.cycle, nextRenewal: next.nextRenewal, lastUsed: next.lastUsed, status: next.status });
+    if (!result.success || !result.subscription) { setNotice(result.error ?? "Update failed."); return; }
+    setItems((current) => current.map((item) => item.id === id ? result.subscription! : item));
+    setNotice(`${next.name} was updated.`);
   }
 
-  function addSubscription(event: FormEvent<HTMLFormElement>) {
+  async function addSubscription(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const name = String(form.get("name") ?? "").trim();
     const category = String(form.get("category") ?? "Other").trim();
     const amount = Number(form.get("amount"));
     const cycle = String(form.get("cycle")) as BillingCycle;
     const nextRenewal = String(form.get("nextRenewal") ?? "");
     const lastUsed = String(form.get("lastUsed") ?? "");
+    const status = String(form.get("status") ?? editingItem?.status ?? "Active") as SubscriptionStatus;
 
     if (!name || !Number.isFinite(amount) || amount <= 0 || !nextRenewal) {
       setNotice("Add a name, a valid price and the next renewal date.");
       return;
     }
 
-    const newItem: Subscription = {
-      id: makeId(),
-      name,
-      category: category || "Other",
-      amount,
-      cycle: cycle === "Yearly" ? "Yearly" : "Monthly",
-      nextRenewal,
-      lastUsed,
-      status: "Active",
-    };
-
-    setItems((current) => [newItem, ...current]);
-    setIsSample(false);
+    const input = { name, category: category || "Other", amount, cycle: cycle === "Yearly" ? "Yearly" as const : "Monthly" as const, nextRenewal, lastUsed, status };
+    const result = editingItem
+      ? await updateSubscription(editingItem.id, input)
+      : await createSubscription(input);
+    if (!result.success || !result.subscription) { setNotice(result.error ?? "Could not save this subscription."); return; }
+    setItems((current) => editingItem
+      ? current.map((item) => item.id === editingItem.id ? result.subscription! : item)
+      : [result.subscription!, ...current]);
     setShowAdd(false);
-    setNotice(`${name} was added to your workspace.`);
-    event.currentTarget.reset();
+    setNotice(editingItem ? `${name} was updated.` : `${name} was saved to your account.`);
+    setEditingItem(null);
+    formElement.reset();
   }
 
-  function removeSubscription(id: string) {
+  async function removeSubscription(id: string) {
     const item = items.find((entry) => entry.id === id);
-    if (!item || !window.confirm(`Remove ${item.name} from this workspace?`)) return;
+    if (!item || !window.confirm(`Permanently remove ${item.name} from your account?`)) return;
+    const result = await deleteSubscription(id);
+    if (!result.success) { setNotice(result.error ?? "Could not remove this subscription."); return; }
     setItems((current) => current.filter((entry) => entry.id !== id));
     setSelectedSavings((current) => current.filter((selected) => selected !== id));
-    setIsSample(false);
-    setNotice(`${item.name} was removed.`);
+    setNotice(`${item.name} was removed from your account.`);
+  }
+
+  async function importLegacyData() {
+    const storageKey = "subscriptiq.dashboard.v1";
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) { setNotice("No previous browser workspace was found on this device."); return; }
+    let parsed: unknown;
+    try { parsed = JSON.parse(raw); } catch { setNotice("The previous browser data is not valid JSON. The original copy has been kept."); return; }
+    if (!Array.isArray(parsed) || parsed.length === 0 || parsed.length > 500) {
+      setNotice("The previous browser data contains unsupported records. The original copy has been kept.");
+      return;
+    }
+    const candidates = parsed.filter((value) => {
+      if (!value || typeof value !== "object") return true;
+      const record = value as Record<string, unknown>;
+      return !(typeof record.id === "string" && record.id.startsWith("demo-"));
+    });
+    if (candidates.length === 0) {
+      setNotice("This browser contains only sample subscriptions; there is no personal data to import.");
+      return;
+    }
+    if (candidates.length > 250 || !candidates.every(isLegacySubscription)) {
+      setNotice("The previous browser data contains unsupported records. The original copy has been kept.");
+      return;
+    }
+    setIsImporting(true);
+    let result: Awaited<ReturnType<typeof importLegacySubscriptions>>;
+    try { result = await importLegacySubscriptions(candidates); }
+    catch { setIsImporting(false); setNotice("Import failed unexpectedly. Your local copy has been kept."); return; }
+    setIsImporting(false);
+    if (!result.success || !result.subscriptions) { setNotice(result.error ?? "Import failed. Your local copy has been kept."); return; }
+    window.localStorage.removeItem(storageKey);
+    setItems((current) => [...result.subscriptions!, ...current]);
+    setNotice(`Imported ${result.subscriptions.length} subscriptions from this browser.`);
   }
 
   function exportData() {
@@ -235,18 +222,10 @@ export default function DashboardClient({ email }: { email: string }) {
     setNotice("Your subscription data export has been prepared.");
   }
 
-  function resetWorkspace() {
-    if (!window.confirm("Reset this browser workspace to the sample subscriptions? Your saved local entries will be replaced.")) return;
-    const samples = demoSubscriptions();
-    setItems(samples);
-    setSelectedSavings([]);
-    setIsSample(true);
-    setNotice("The sample workspace has been restored.");
-  }
-
   return (
     <div className="si-shell">
-      <aside className="si-sidebar">
+      <aside id="si-primary-navigation" className={`si-sidebar ${mobileNavOpen ? "mobile-open" : ""}`}>
+        <button className="si-mobile-close" type="button" onClick={() => setMobileNavOpen(false)} aria-label="Close navigation">×</button>
         <a className="si-brand" href="/dashboard" onClick={(event) => { event.preventDefault(); setView("overview"); }}>
           <span className="si-brand-mark">S</span>
           <span><strong>SubscriptIQ</strong><small>SUBSCRIPTION INTELLIGENCE</small></span>
@@ -265,7 +244,7 @@ export default function DashboardClient({ email }: { email: string }) {
               <button
                 className={`si-nav-item ${view === entry.id ? "active" : ""}`}
                 key={entry.id}
-                onClick={() => setView(entry.id)}
+                onClick={() => { setView(entry.id); setMobileNavOpen(false); }}
               >
                 <span className="si-nav-symbol">{entry.symbol}</span>
                 <span>{entry.label}</span>
@@ -290,11 +269,12 @@ export default function DashboardClient({ email }: { email: string }) {
         </div>
       </aside>
 
+      {mobileNavOpen && <button className="si-nav-backdrop" type="button" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} />}
       <main className="si-main">
         <header className="si-topbar">
-          <div className="si-breadcrumb"><span>Workspace</span><span>/</span><strong>{currentHeading}</strong></div>
+          <div className="si-topbar-leading"><button className="si-menu-toggle" type="button" aria-label="Open navigation" aria-expanded={mobileNavOpen} aria-controls="si-primary-navigation" onClick={() => setMobileNavOpen(true)}>☰</button><div className="si-breadcrumb"><span>Workspace</span><span>/</span><strong>{currentHeading}</strong></div></div>
           <div className="si-top-actions">
-            <span className="si-live-indicator"><i /> All systems operational</span>
+            <span className="si-live-indicator"><i /> {storageReady ? "Cloud data connected" : "Database setup required"}</span>
             <button className="si-icon-button" title="Privacy and data" onClick={() => setView("privacy")}>⚙</button>
             <span className="si-top-avatar">{email.slice(0, 1).toUpperCase()}</span>
           </div>
@@ -308,22 +288,18 @@ export default function DashboardClient({ email }: { email: string }) {
               <p>{view === "overview" ? "A clearer picture of what you pay for, use and renew." : pageDescription(view)}</p>
             </div>
             <div className="si-heading-actions">
-              {isSample && <span className="si-demo-badge">SAMPLE DATA</span>}
-              <button className="si-primary-button" onClick={() => setShowAdd(true)}><span>＋</span> Add subscription</button>
+              <button className="si-primary-button" disabled={!storageReady} onClick={() => { setEditingItem(null); setShowAdd(true); }}><span>＋</span> Add subscription</button>
             </div>
           </div>
 
-          <div className="si-local-notice">
+          {!storageReady && <div className="si-local-notice si-warning-notice" role="status">
             <span>ⓘ</span>
-            <span><strong>Personal workspace preview.</strong> Changes are saved in this browser. Cloud sync and cross-device storage will be connected when the SubscriptIQ database is configured.</span>
-          </div>
+            <span><strong>Database setup required.</strong> The subscriptions table is not available yet. Apply the migration in <code>supabase/migrations</code> before creating or editing records.</span>
+          </div>}
 
           {notice && <div className="si-toast" role="status"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss">×</button></div>}
 
-          {!hydrated ? (
-            <div className="si-loading">Preparing your workspace…</div>
-          ) : (
-            <>
+          <>
               {view === "overview" && (
                 <>
                   <section className="si-metric-grid">
@@ -366,7 +342,7 @@ export default function DashboardClient({ email }: { email: string }) {
 
                   <section className="si-panel si-table-panel">
                     <div className="si-panel-heading"><div><h2>Your subscriptions</h2><p>A quick view of everything you track</p></div><button className="si-text-button" onClick={() => setView("subscriptions")}>Manage subscriptions →</button></div>
-                    <SubscriptionTable items={items.slice(0, 5)} onMarkUsed={(item) => updateItem(item.id, { lastUsed: dateInDays(0) })} onRemove={removeSubscription} />
+                    <SubscriptionTable items={items.slice(0, 5)} onMarkUsed={(item) => updateItem(item.id, { lastUsed: dateInDays(0) })} onRemove={removeSubscription} onEdit={(item) => { setEditingItem(item); setShowAdd(true); }} />
                   </section>
                 </>
               )}
@@ -374,7 +350,7 @@ export default function DashboardClient({ email }: { email: string }) {
               {view === "subscriptions" && (
                 <section className="si-panel si-table-panel">
                   <div className="si-toolbar"><div className="si-search-wrap"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search subscriptions or categories…" /></div><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter by status"><option>All</option><option>Active</option><option>Trial</option><option>Past due</option><option>Cancelled</option></select></div>
-                  <SubscriptionTable items={filteredItems} onMarkUsed={(item) => updateItem(item.id, { lastUsed: dateInDays(0) })} onRemove={removeSubscription} />
+                  <SubscriptionTable items={filteredItems} onMarkUsed={(item) => updateItem(item.id, { lastUsed: dateInDays(0) })} onRemove={removeSubscription} onEdit={(item) => { setEditingItem(item); setShowAdd(true); }} />
                   {filteredItems.length === 0 && <EmptyState title="No matching subscriptions" body="Try another search or add a subscription to your workspace." />}
                 </section>
               )}
@@ -414,15 +390,14 @@ export default function DashboardClient({ email }: { email: string }) {
               )}
 
               {view === "privacy" && (
-                <div className="si-stack"><section className="si-panel"><div className="si-panel-heading"><div><h2>Privacy & workspace data</h2><p>Understand what this dashboard stores and manage your local records</p></div><span className="si-panel-tag">DATA CONTROLS</span></div><div className="si-privacy-row"><div><strong>Browser-local workspace</strong><p>Your current subscription list is stored in this browser's local storage. It is not yet synced to Supabase.</p></div><span className="si-status-pill active">LOCAL ONLY</span></div><div className="si-privacy-row"><div><strong>Export your data</strong><p>Download a JSON copy of the subscriptions currently shown in this workspace.</p></div><button className="si-secondary-button" onClick={exportData}>Export JSON</button></div><div className="si-privacy-row"><div><strong>Restore sample workspace</strong><p>Replace the current browser data with the original sample subscriptions.</p></div><button className="si-danger-button" onClick={resetWorkspace}>Reset sample data</button></div><p className="si-footnote">This browser-local prototype does not send subscription records to a server. Before multi-device use, we will connect a user-owned Supabase table with Row Level Security.</p></section></div>
+                <div className="si-stack"><section className="si-panel"><div className="si-panel-heading"><div><h2>Privacy & workspace data</h2><p>Understand what this dashboard stores and manage your local records</p></div><span className="si-panel-tag">DATA CONTROLS</span></div><div className="si-privacy-row"><div><strong>Account-backed workspace</strong><p>Your subscription records are stored in Supabase and scoped to your authenticated account by Row Level Security.</p></div><span className={`si-status-pill ${storageReady ? "active" : "past-due"}`}>{storageReady ? "CLOUD DATA" : "SETUP REQUIRED"}</span></div><div className="si-privacy-row"><div><strong>Export your data</strong><p>Download a JSON copy of the subscriptions currently shown in this workspace.</p></div><button className="si-secondary-button" onClick={exportData}>Export JSON</button></div><div className="si-privacy-row"><div><strong>Import previous browser data</strong><p>Move your older SubscriptIQ local workspace into this account. The browser copy is removed only after the database confirms a successful import.</p></div><button className="si-secondary-button" onClick={importLegacyData} disabled={isImporting || !storageReady}>{isImporting ? "Importing…" : "Import browser data"}</button></div><p className="si-footnote">SubscriptIQ does not automatically cancel subscriptions or infer provider-side usage. Guardian signals are decision-support indicators based on information you enter.</p></section></div>
               )}
-            </>
-          )}
+          </>
           <footer className="si-footer"><span>SubscriptIQ · Subscription intelligence</span><span>Understand subscriptions. Eliminate waste. Control access.</span></footer>
         </div>
       </main>
 
-      {showAdd && <div className="si-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowAdd(false); }}><section className="si-modal" role="dialog" aria-modal="true" aria-labelledby="si-add-title"><div className="si-modal-heading"><div><span className="si-eyebrow">WORKSPACE</span><h2 id="si-add-title">Add a subscription</h2><p>Track a recurring service and its next renewal.</p></div><button className="si-modal-close" onClick={() => setShowAdd(false)} aria-label="Close">×</button></div><form onSubmit={addSubscription} className="si-form"><label>Service name<input name="name" placeholder="e.g. Streaming service" required maxLength={80} /></label><div className="si-form-row"><label>Category<select name="category"><option>Entertainment</option><option>Music</option><option>Cloud storage</option><option>Productivity</option><option>Design</option><option>Education</option><option>Utilities</option><option>Other</option></select></label><label>Price (₹)<input name="amount" type="number" min="1" step="0.01" placeholder="499" required /></label></div><div className="si-form-row"><label>Billing cycle<select name="cycle"><option>Monthly</option><option>Yearly</option></select></label><label>Next renewal<input name="nextRenewal" type="date" min="2020-01-01" defaultValue={dateInDays(30)} required /></label></div><label>Last used<input name="lastUsed" type="date" defaultValue={dateInDays(0)} /></label><div className="si-form-actions"><button type="button" className="si-secondary-button" onClick={() => setShowAdd(false)}>Cancel</button><button type="submit" className="si-primary-button">Save subscription</button></div></form></section></div>}
+      {showAdd && <div className="si-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowAdd(false); }}><section className="si-modal" role="dialog" aria-modal="true" aria-labelledby="si-add-title"><div className="si-modal-heading"><div><span className="si-eyebrow">WORKSPACE</span><h2 id="si-add-title">{editingItem ? "Edit subscription" : "Add a subscription"}</h2><p>{editingItem ? "Update the details for this recurring service." : "Track a recurring service and its next renewal."}</p></div><button className="si-modal-close" onClick={() => setShowAdd(false)} aria-label="Close">×</button></div><form onSubmit={addSubscription} className="si-form"><label>Service name<input name="name" defaultValue={editingItem?.name ?? ""} placeholder="e.g. Streaming service" required maxLength={80} /></label><div className="si-form-row"><label>Category<input name="category" defaultValue={editingItem?.category ?? "Entertainment"} placeholder="e.g. Entertainment" required maxLength={60} /></label><label>Price (₹)<input name="amount" type="number" min="0.01" max="1000000000" step="0.01" defaultValue={editingItem?.amount ?? ""} placeholder="499" required /></label></div><div className="si-form-row"><label>Billing cycle<select name="cycle" defaultValue={editingItem?.cycle ?? "Monthly"}><option>Monthly</option><option>Yearly</option></select></label><label>Next renewal<input name="nextRenewal" type="date" defaultValue={editingItem?.nextRenewal ?? dateInDays(30)} required /></label></div><div className="si-form-row"><label>Last used<input name="lastUsed" type="date" defaultValue={editingItem?.lastUsed ?? dateInDays(0)} /></label>{editingItem && <label>Status<select name="status" defaultValue={editingItem.status}><option>Active</option><option>Trial</option><option>Past due</option><option>Cancelled</option></select></label>}</div><div className="si-form-actions"><button type="button" className="si-secondary-button" onClick={() => { setShowAdd(false); setEditingItem(null); }}>Cancel</button><button type="submit" className="si-primary-button">{editingItem ? "Save changes" : "Save subscription"}</button></div></form></section></div>}
     </div>
   );
 }
@@ -448,7 +423,7 @@ function EmptyState({ title, body }: { title: string; body: string }) {
   return <div className="si-empty"><span>◌</span><strong>{title}</strong><p>{body}</p></div>;
 }
 
-function SubscriptionTable({ items, onMarkUsed, onRemove }: { items: Subscription[]; onMarkUsed: (item: Subscription) => void; onRemove: (id: string) => void }) {
+function SubscriptionTable({ items, onMarkUsed, onRemove, onEdit }: { items: Subscription[]; onMarkUsed: (item: Subscription) => void; onRemove: (id: string) => void; onEdit: (item: Subscription) => void }) {
   if (items.length === 0) return <EmptyState title="No subscriptions yet" body="Add your first subscription to start understanding your recurring spend." />;
-  return <div className="si-table-wrap"><table className="si-table"><thead><tr><th>SERVICE</th><th>CATEGORY</th><th>PRICE</th><th>NEXT RENEWAL</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td><span className="si-table-service"><span className="si-service-icon">{item.name.slice(0, 1).toUpperCase()}</span><strong>{item.name}</strong></span></td><td>{item.category}</td><td><strong>{money(item.amount)}</strong><small className="si-table-subtext">/{item.cycle.toLowerCase()}</small></td><td>{formatDate(item.nextRenewal)}</td><td><span className={`si-status-pill ${statusClass(item.status)}`}>{item.status}</span></td><td><div className="si-row-actions"><button title="Mark as used today" onClick={() => onMarkUsed(item)}>Used today</button><button className="si-remove-action" title="Remove subscription" onClick={() => onRemove(item.id)}>Remove</button></div></td></tr>)}</tbody></table></div>;
+  return <div className="si-table-wrap"><table className="si-table"><thead><tr><th>SERVICE</th><th>CATEGORY</th><th>PRICE</th><th>NEXT RENEWAL</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td><span className="si-table-service"><span className="si-service-icon">{item.name.slice(0, 1).toUpperCase()}</span><strong>{item.name}</strong></span></td><td>{item.category}</td><td><strong>{money(item.amount)}</strong><small className="si-table-subtext">/{item.cycle.toLowerCase()}</small></td><td>{formatDate(item.nextRenewal)}</td><td><span className={`si-status-pill ${statusClass(item.status)}`}>{item.status}</span></td><td><div className="si-row-actions"><button title="Edit subscription" onClick={() => onEdit(item)}>Edit</button><button title="Mark as used today" onClick={() => onMarkUsed(item)}>Used today</button><button className="si-remove-action" title="Remove subscription" onClick={() => onRemove(item.id)}>Remove</button></div></td></tr>)}</tbody></table></div>;
 }

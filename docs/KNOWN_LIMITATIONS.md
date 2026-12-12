@@ -11,13 +11,24 @@ This document prevents the MVP from being described as more complete than it is.
 - A Next.js 16 proxy and Supabase session-refresh helper were added.
 - The dashboard route verifies Supabase claims before rendering the client dashboard.
 - A dashboard client component and dashboard stylesheet exist.
-- The dashboard component uses browser `localStorage` under a versioned storage key and includes demo subscription records.
-- The dashboard client component expects an `email` prop from the server page.
+- The original dashboard used browser `localStorage` under a versioned key and included demo records; the full-stack feature branch replaces this with account-scoped Supabase reads and writes.
+- The feature branch adds a PostgreSQL migration, authenticated Server Actions, and owner-scoped RLS policies. The migration is code only until it is applied to the Supabase project.
+- The feature branch adds create, edit, mark-used, remove, search, filter, and JSON export flows against the Supabase data model.
+- The dashboard client component receives the authenticated email and server-loaded subscription records from the server page.
+
+## Current release gate (verified 2026-12-12)
+
+- GitHub Actions run [#15](https://github.com/abeezfaulad/SubscriptIQ/actions/runs/48851138491) passes route type generation, TypeScript, ESLint, and production build, but fails `npm audit --audit-level=moderate` with 9 findings (8 moderate, 1 critical).
+- Findings include critical Windows command/argument injection advisories in `cross-spawn`, moderate `minimatch` advisories in the TypeScript-ESLint dependency chain, and moderate Next.js advisories affecting the currently pinned 16.4.3 release.
+- The Vercel preview for feature commit `e84ec904738f223bb80200c3b49093fd93c94d67` is READY, but that proves only that the deployment build completed. The web reader could not access the preview during the audit and no authenticated route journey was run.
+- The separate production deployment still points to `main`; the Supabase-backed feature branch is not production.
+- The feature migration has not been applied to a test or production Supabase database. No live RLS isolation or authenticated CRUD tests have been completed in this audit.
 
 ## Not established as complete
 
-- Persistent subscription storage in Supabase PostgreSQL.
-- Cross-device synchronization.
+- Applying the new migration to the actual Supabase project and confirming the table exists.
+- End-to-end verification of cross-device synchronization.
+- Two-account RLS isolation tests, including attempted cross-user reads, updates, and deletes.
 - Organization workspace and membership management.
 - Production-grade B2B entitlement authorization.
 - Payment processor integration or automatic cancellation.

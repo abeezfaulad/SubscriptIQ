@@ -1,11 +1,19 @@
 # SubscriptIQ Roadmap
 
+## Phase 0 — Release security and verification gate
+
+- [ ] Resolve all currently reported dependency advisories with a coordinated, non-force update of Next.js, matching `eslint-config-next`, and vulnerable transitive packages.
+- [ ] Regenerate `web/package-lock.json` using the supported Node/npm toolchain and confirm a clean `npm ci`.
+- [ ] Require `npm audit --audit-level=moderate` to pass; do not suppress or downgrade the gate.
+- [ ] Re-run type generation, TypeScript, ESLint, production build, and available automated tests on the final PR head.
+- [ ] Verify the Preview environment variables and run authenticated browser tests before considering the Supabase-backed workspace release-ready.
+
 ## Phase 1 — Stable MVP dashboard
 
 - [ ] Confirm dashboard route renders the interactive client component.
 - [ ] Confirm dashboard stylesheet is imported and no global CSS conflict breaks it.
 - [ ] Verify responsive layout at phone, tablet, laptop, and desktop sizes.
-- [ ] Test add, edit, remove, search, and filter subscription flows.
+- [ ] Verify add, edit, remove, search, and filter subscription flows against a live test database.
 - [ ] Test spend calculations, category breakdown, leak threshold, overlap signals, savings scenarios, and renewal ordering.
 - [ ] Clearly label sample/demo records.
 
@@ -19,12 +27,14 @@
 
 ## Phase 3 — Persistent personal data
 
-- [ ] Design and review PostgreSQL schema.
-- [ ] Add migrations.
-- [ ] Enable RLS on exposed tables.
-- [ ] Add ownership policies for each operation.
-- [ ] Replace local-only subscription storage with authenticated database queries and mutations.
-- [ ] Define a safe migration path for existing browser-local records.
+- [x] Add an initial personal-subscription PostgreSQL schema and migration on the full-stack feature branch.
+- [x] Add owner-scoped RLS policies for select, insert, update, and delete.
+- [x] Add authenticated server-side create, read, update, and delete paths.
+- [x] Replace the dashboard's local-only source of truth with server-loaded Supabase records.
+- [ ] Apply the migration to the connected Supabase project and verify the resulting schema.
+- [ ] Run two-account RLS isolation tests and verify cross-device behavior.
+- [x] Add a guarded one-time import path for valid existing browser-local records; remove the browser copy only after successful persistence.
+- [ ] Verify the legacy import path with representative and malformed browser data.
 - [ ] Test that users cannot read or change another user's records.
 
 ## Phase 4 — Subscription intelligence improvements
