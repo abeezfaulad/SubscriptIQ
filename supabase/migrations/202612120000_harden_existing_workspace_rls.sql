@@ -47,6 +47,7 @@ begin
   end if;
 
   if to_regclass('public.subscriptions') is not null
+     and to_regclass('public.workspace_members') is not null
      and exists (select 1 from information_schema.columns where table_schema='public' and table_name='subscriptions' and column_name='workspace_id') then
     execute 'alter table public.subscriptions enable row level security';
     execute 'drop policy if exists "Members can view subscriptions" on public.subscriptions';
@@ -78,14 +79,17 @@ begin
     $policy$;
   end if;
 
-  if to_regclass('public.renewal_reminders') is not null then
+  if to_regclass('public.renewal_reminders') is not null
+     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='renewal_reminders' and column_name='subscription_id') then
     execute 'create index if not exists renewal_reminders_subscription_id_idx on public.renewal_reminders (subscription_id)';
   end if;
   if to_regclass('public.subscriptions') is not null
+     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='subscriptions' and column_name='workspace_id')
      and exists (select 1 from information_schema.columns where table_schema='public' and table_name='subscriptions' and column_name='plan_id') then
     execute 'create index if not exists subscriptions_workspace_plan_idx on public.subscriptions (workspace_id, plan_id)';
   end if;
-  if to_regclass('public.workspaces') is not null then
+  if to_regclass('public.workspaces') is not null
+     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='workspaces' and column_name='owner_id') then
     execute 'create index if not exists workspaces_owner_id_idx on public.workspaces (owner_id)';
   end if;
 end
