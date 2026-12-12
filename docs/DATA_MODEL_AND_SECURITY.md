@@ -1,96 +1,55 @@
 # Data Model and Security
 
-The feature branch now contains an initial personal-subscription migration at `supabase/migrations/202612120001_create_personal_subscriptions.sql`. This documents the schema and security model in source control; it does **not** establish that the migration has been applied to any connected Supabase database. The organization/B2B model below remains proposed.
+The current Supabase project already contains a workspace-oriented schema with `public.subscriptions`, `workspaces`, `workspace_members`, `plans`, `entitlements`, and `renewal_reminders`. The personal dashboard therefore uses a separate `public.personal_subscriptions` table. Do not rename, repurpose, or assume that the existing workspace `subscriptions` table has the personal-record columns.
 
 ## Personal subscription record
 
-A subscription record should contain:
+The migration `supabase/migrations/202612120001_create_personal_subscriptions.sql` defines:
 
-| Field | Suggested type | Purpose |
+| Field | Type | Purpose |
 |---|---|---|
 | `id` | UUID | Primary key |
 | `user_id` | UUID | Owner, references `auth.users.id` |
 | `name` | text | Service name |
 | `category` | text | Category label |
-| `amount` | numeric | Amount per billing cycle |
+| `amount` | numeric(12,2) | Amount per billing cycle |
 | `currency` | text | ISO currency code, e.g. INR |
-| `billing_cycle` | text/enum | monthly or yearly |
+| `billing_cycle` | text | monthly or yearly |
 | `next_renewal_at` | date | Next expected renewal |
 | `last_used_at` | date, nullable | Last activity date entered by user |
-| `status` | text/enum | active, trial, past_due, cancelled |
+| `status` | text | active, trial, past_due, cancelled |
 | `created_at` | timestamptz | Creation timestamp |
 | `updated_at` | timestamptz | Last update timestamp |
 
-Use numeric types suitable for money and define currency behavior explicitly. Do not store currency as a floating-point value if exact monetary arithmetic is required.
+The personal table has RLS policies for SELECT, INSERT, UPDATE, and DELETE. UPDATE enforces ownership in both `USING` and `WITH CHECK`. The app also filters mutations by the authenticated user, but database policies remain the security boundary.
 
-## Business model (proposed)
+## Existing workspace model
 
-Potential tables:
+The existing workspace-oriented schema has these tables:
 
-- `organizations`: business workspaces.
-- `organization_members`: user-to-organization membership and role.
-- `plans`: organization-defined subscription plans.
-- `features`: feature catalog.
-- `plan_entitlements`: plan-to-feature mapping and limits.
-- `customer_subscriptions`: customer subscription state and plan assignment.
-- `usage_counters`: metered usage where required.
+- `workspaces`: workspace owner and workspace identity.
+- `workspace_members`: membership rows and roles.
+- `plans`: workspace plan definitions.
+- `subscriptions`: workspace-linked subscription records.
+- `entitlements`: workspace feature flags and limits.
+- `renewal_reminders`: workspace-linked reminder records.
 
-The exact schema should be developed from actual requirements and migrations, not copied blindly.
+Migration `202612120000_harden_existing_workspace_rls.sql` corrects the membership-to-row predicates for workspace reads, removes direct table grants from `anon`, removes non-DML table privileges from `authenticated`, and restricts default privileges for future public tables and functions. It does not create or delete workspace data.
 
-## Row Level Security principles
+## RLS principles
 
-For personal subscription records:
-
-- Enable RLS.
-- Restrict `SELECT`, `INSERT`, `UPDATE`, and `DELETE` to the authenticated owner.
-- For `UPDATE`, enforce ownership in both `USING` and `WITH CHECK` clauses.
-- Do not rely only on client-side filters such as `.eq('user_id', user.id)`; database policies must enforce ownership.
-
-For organization records:
-
-- Verify organization membership and role in policies or trusted server-side authorization.
-- Do not assume that any authenticated user can access every organization.
-- Do not use client-editable user metadata to grant organization roles or paid entitlements.
-
-## Example ownership policy pattern
-
-The following is an illustrative policy for a table with a `user_id` column. Check the actual table name, privileges, and existing policies before applying it:
-
-```sql
-alter table public.subscriptions enable row level security;
-
-create policy "Users can read their subscriptions"
-on public.subscriptions
-for select
-to authenticated
-using ((select auth.uid()) = user_id);
-
-create policy "Users can create their subscriptions"
-on public.subscriptions
-for insert
-to authenticated
-with check ((select auth.uid()) = user_id);
-
-create policy "Users can update their subscriptions"
-on public.subscriptions
-for update
-to authenticated
-using ((select auth.uid()) = user_id)
-with check ((select auth.uid()) = user_id);
-
-create policy "Users can delete their subscriptions"
-on public.subscriptions
-for delete
-to authenticated
-using ((select auth.uid()) = user_id);
-```
-
-Do not execute this example until the table schema and current policies have been inspected. Avoid duplicate policy names and overly broad grants.
+- Enable RLS on every table in an exposed schema.
+- Scope workspace records using both the row's `workspace_id` and `auth.uid()` membership.
+- Scope personal records using `user_id = (select auth.uid())`.
+- For UPDATE, enforce ownership in both `USING` and `WITH CHECK`.
+- Do not rely only on client-side filters.
+- Do not use client-editable `user_metadata` for authorization decisions.
+- Keep SECURITY DEFINER functions out of exposed schemas unless a reviewed, narrow use case requires them.
 
 ## Secrets and keys
 
 - Browser: Supabase publishable key only.
-- Server: use user-scoped server client for normal user operations.
+- Server: use the user-scoped server client for normal user operations.
 - Never expose `service_role` or Supabase secret keys to the browser.
 - SMTP credentials remain in Supabase's SMTP settings, not application source code.
 - Do not log passwords, OTP values, access tokens, refresh tokens, confirmation URLs, or API keys.
