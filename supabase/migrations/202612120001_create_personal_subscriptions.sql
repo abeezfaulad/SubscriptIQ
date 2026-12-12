@@ -33,6 +33,8 @@ begin
 end;
 $subscriptiq$;
 
+revoke execute on function public.set_subscriptiq_personal_subscription_updated_at() from public, anon, authenticated;
+
 drop trigger if exists personal_subscriptions_set_updated_at on public.personal_subscriptions;
 create trigger personal_subscriptions_set_updated_at
   before update on public.personal_subscriptions
