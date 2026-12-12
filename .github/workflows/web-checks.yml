@@ -22,9 +22,6 @@ concurrency:
 
 jobs:
   verify:
-    if: github.event_name != 'pull_request' || (github.head_ref == 'feat/full-stack-subscription-workspace' && github.event.pull_request.head.repo.full_name == 'abeezfaulad/SubscriptIQ')
-    permissions:
-      contents: write
     name: Typecheck, lint and production build
     runs-on: ubuntu-latest
     defaults:
@@ -37,9 +34,6 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          ref: ${{ github.head_ref || github.ref_name }}
-          persist-credentials: true
 
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -48,15 +42,7 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
-      - name: Upgrade patched Next.js and matching ESLint config on the SubscriptIQ feature PR
-        if: github.event_name == 'pull_request' && github.head_ref == 'feat/full-stack-subscription-workspace' && github.event.pull_request.head.repo.full_name == 'abeezfaulad/SubscriptIQ'
-        run: npm install --save-exact next@16.5.1 eslint-config-next@16.5.1
-
-      - name: Apply compatible transitive dependency fixes on the SubscriptIQ feature PR
-        if: github.event_name == 'pull_request' && github.head_ref == 'feat/full-stack-subscription-workspace' && github.event.pull_request.head.repo.full_name == 'abeezfaulad/SubscriptIQ'
-        run: npm audit fix
-
-      - name: Install dependencies from the updated lockfile
+      - name: Install dependencies
         run: npm ci
 
       - name: Generate Next.js route types
@@ -73,19 +59,3 @@ jobs:
 
       - name: Dependency security audit
         run: npm audit --audit-level=moderate
-
-      - name: Commit verified dependency updates to the feature branch only
-        if: github.event_name == 'pull_request' && github.head_ref == 'feat/full-stack-subscription-workspace' && github.event.pull_request.head.repo.full_name == 'abeezfaulad/SubscriptIQ'
-        working-directory: .
-        env:
-          BRANCH_NAME: ${{ github.head_ref }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add web/package.json web/package-lock.json
-          if git diff --cached --quiet; then
-            echo "No dependency changes to commit."
-          else
-            git commit -m "chore(deps): patch audited dependencies"
-            git push origin "HEAD:refs/heads/${BRANCH_NAME}"
-          fi
