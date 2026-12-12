@@ -1,71 +1,79 @@
-# Daily engineering handoff — 2026-12-12
+# SubscriptIQ security and reliability handoff — 12 December 2026
 
-## Verified repository snapshot
+## Repository and deployment
+- Repository: `abeezfaulad/SubscriptIQ`.
+- Feature branch: `feat/full-stack-subscription-workspace`; PR #1 remains open and draft.
+- The latest branch contains the mobile dashboard redesign and the security changes described below.
+- Vercel Preview deployment for commit `17aab668d9226d0bac4a88d460997cd521c33e82` was READY. Newer source commits will trigger a fresh Preview and must be checked before use.
+- Production remains on `main`; no production promotion was performed.
+- Preview protection is enabled through Vercel SSO. Automated page fetch received a Vercel security checkpoint, so no browser-level visual or authenticated E2E verification is claimed.
 
-- Repository: `abeezfaulad/SubscriptIQ` (public; writable connection confirmed).
-- Default branch: `main`.
-- `main` HEAD: `4cd451402cc6189dbcdc83d7f0e8ac052ab93730` (`Update SubscriptIQ`).
-- Active feature branch: `feat/full-stack-subscription-workspace`.
-- Feature HEAD at audit start: `e84ec904738f223bb80200c3b49093fd93c94d67`.
-- One open PR: [#1 — Supabase-backed personal workspace](https://github.com/abeezfaulad/SubscriptIQ/pull/1), draft, targeting `main`; 29 commits, 12 changed files, mergeable at inspection. No open standalone issues were returned.
-- The feature branch contains the Supabase migration, authenticated subscription Server Actions, dashboard integration, docs, and CI workflow. The migration is not applied by this repository change.
+## Supabase changes applied
+The connected Supabase project is active and healthy. The following additive/security migrations were applied and verified in migration history:
 
-## Product implementation inspected
+1. `202612120000_harden_existing_workspace_rls`
+   - Corrected workspace membership predicates for entitlements, plans, reminders, subscriptions, and workspace reads.
+   - Added covering indexes for the identified foreign keys.
+   - Removed `anon` table and sequence grants and public-schema usage.
+   - Removed `TRUNCATE`, `REFERENCES`, and `TRIGGER` privileges from `authenticated`.
+2. `202612120001_create_personal_subscriptions`
+   - Created a separate `public.personal_subscriptions` table, avoiding collision with the existing workspace-oriented `public.subscriptions` table.
+   - Enabled RLS and created owner-only SELECT / INSERT / UPDATE / DELETE policies.
+   - Revoked direct execution of its timestamp trigger function from PUBLIC, anon, and authenticated.
+3. `202612120002_restrict_public_default_privileges`
+   - Restricted default grants for future public objects created by the postgres migration role.
+   - Removed broad table grants from anon and non-DML privileges from authenticated on the new personal table.
 
-The dashboard currently reads account rows from Supabase and supports create, edit, delete, search, status filtering, mark-used, JSON export, and guarded one-time import of the legacy `subscriptiq.dashboard.v1` local-storage key. The SQL migration defines the `subscriptions` table, indexes, update timestamp trigger, and authenticated owner-scoped RLS policies for SELECT/INSERT/UPDATE/DELETE.
+Verification after application:
+- All eight public tables have RLS enabled.
+- The personal table has four owner-scoped policies; UPDATE has both USING and WITH CHECK.
+- anon has no SELECT or INSERT privilege on the personal table.
+- authenticated retains row-level DML but no TRUNCATE, TRIGGER, or REFERENCES privilege on the personal table.
+- The old workspace subscription table remains intact and retains its workspace-specific schema.
+- No data rows were inserted, updated, or deleted by these migrations.
+- The default-privilege migration was scoped to the postgres migration role. Supabase's separate supabase_admin default ACLs were not modified because the migration role lacks permission to alter another role's defaults.
 
-The dashboard also includes overview spend metrics, renewal ordering, inactivity/leak signals, category overlap signals, a savings simulator, and a plan-entitlement preview. These are UI/product logic; the entitlement preview is not a production authorization engine.
+## Remaining Supabase items
+- Supabase Security Advisor still reports leaked-password protection disabled. This setting must be enabled in Supabase Auth settings; the available connected actions do not expose an Auth config update.
+- Run two-account isolation tests for personal and workspace data before release.
+- Confirm workspace membership bootstrap/role-management behavior with product requirements.
+- Confirm database backup/PITR policy and retention against the chosen plan.
+- Security advisor currently reports no critical findings; one warning remains for leaked-password protection. Several unused-index notices are expected on empty tables and should be reassessed after real query traffic.
 
-## CI evidence (2026-12-11)
+## Vercel changes and findings
+- Vercel project `subscriptiq` has SSO protection enabled for preview deployments and firewall enabled.
+- Branch-scoped Preview variables for Supabase URL, publishable key, and site URL are present and encrypted; no values are included here.
+- Prior runtime logs recorded 11 missing-Supabase-config errors across 4 users on older deployments. The latest deployment was created after the branch variables were added; recheck current deployment logs before release.
+- Bot protection was changed from log-only to challenge and verified in the active firewall config.
+- SQLi/XSS/RCE CRS rules could not be changed because Vercel returned HTTP 402: OWASP Core Ruleset must be enabled on the team's plan.
+- The latest automated page fetch returned a Vercel Security Checkpoint, not the app. Do not disable SSO to make testing easier.
 
-GitHub Actions run [#15](https://github.com/abeezfaulad/SubscriptIQ/actions/runs/48851138491), for feature HEAD `e84ec90`, completed with **failure**:
-- Install: passed.
-- Next route type generation: passed.
-- TypeScript: passed.
-- ESLint: passed.
-- Production build: passed; Next.js generated the expected app routes.
-- `npm audit --audit-level=moderate`: failed with 9 findings (8 moderate, 1 critical).
+## Application changes
+- Personal dashboard reads and Server Actions now use `personal_subscriptions`.
+- Security headers include HSTS, nosniff, frame denial, strict referrer policy, restricted permissions, CSP frame/base/object directives, and COOP.
+- Dashboard CRUD continues to use authenticated server-side Supabase client, verified user identity, and row-level ownership checks.
 
-The audit log identifies:
-- Critical `cross-spawn` 7.0.0–7.1.0 advisories (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f).
-- Moderate `minimatch` advisories (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) through the TypeScript-ESLint dependency chain.
-- Moderate Next.js advisories affecting 16.0.0–16.4.4; the audit suggested 16.5.1 outside the currently pinned 16.4.3 range.
-- Do not use `npm audit fix --force` without a coordinated Next.js / eslint-config-next upgrade and full lockfile regeneration + verification.
+## CI blocker
+The latest verified Actions run on commit `17aab668d9226d0bac4a88d460997cd521c33e82` passed:
+- `npm ci`
+- Next route type generation
+- TypeScript
+- ESLint
+- Production build
 
-## Deployment evidence
+It failed `npm audit --audit-level=moderate` with 9 findings (8 moderate, 1 critical):
+- Critical `cross-spawn` command/argument injection advisories.
+- Moderate `minimatch` advisories in the TypeScript-ESLint chain.
+- Moderate Next.js advisories; audit recommends upgrading Next.js and matching `eslint-config-next` from 16.4.3 to 16.5.1.
 
-Vercel project `subscriptiq` is linked to this repository. The preview for feature HEAD `e84ec904...` is **READY**:
-- [Preview deployment](https://subscriptiq-13u6bo3uv-abeezfaulad-5356.vercel.app)
-- Deployment: `dpl_9yQ7PapGVUauH7jGtpbwAWfarUQU`.
-- Build logs show successful compilation, TypeScript, static generation, and deployment output.
-- Production remains the separate `main` deployment at [subscriptiq.vercel.app](https://subscriptiq.vercel.app), commit `4cd451402cc6189dbcdc83d7f0e8ac052ab93730`.
-- The preview URL could not be opened by the web page reader during this run; no authenticated application journey was executed. Runtime log query for the latest 50 minutes returned no records, which is not proof of route health.
-- The PR's previous deployment note about a queued build is stale; current preview status is READY. Prior runtime diagnosis cited missing Preview Supabase URL and publishable key; verify current Preview environment configuration before live auth/database testing.
+Do not use `npm audit fix --force`. Update compatible transitive dependencies, upgrade Next.js and eslint-config-next together, regenerate `web/package-lock.json`, then rerun the complete CI pipeline. The environment used for this audit could not access npm/GitHub from a local shell, so the lockfile upgrade has not been attempted.
 
-## Current blockers and risks
-
-1. **Release-blocking dependency audit:** resolve the 9 advisories with a coordinated, non-force dependency update and regenerate `web/package-lock.json`. Re-run `npm ci`, `npx next typegen`, `npx tsc --noEmit`, `npm run lint`, `npm run build`, and `npm audit --audit-level=moderate`.
-2. **Supabase setup:** apply `supabase/migrations/202612120001_create_personal_subscriptions.sql` only to an authorized test Supabase project; this run did not apply it.
-3. **Secrets/environment:** verify Preview has `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `NEXT_PUBLIC_SITE_URL`; do not put secret/service-role keys in browser-visible variables.
-4. **Authorization/data integrity:** execute two-account RLS isolation tests for select/insert/update/delete, including cross-user attempts; test import with malformed, demo-only, duplicate, and retry scenarios; verify no legacy browser data is removed before a successful persisted import.
-5. **Auth and UX:** run signup/confirmation/login/session-refresh/logout and dashboard CRUD in a browser against the test project; complete responsive and keyboard/screen-reader checks.
-6. **Production:** keep feature work out of production until review, migration, live tests, and explicit release approval.
-
-## Commands and results
-
-The authoritative CI commands were run by GitHub Actions run #15:
-- `npx next typegen` — passed.
-- `npx tsc --noEmit` — passed.
-- `npm run lint` — passed.
-- `npm run build` — passed.
-- `npm audit --audit-level=moderate` — failed (9 vulnerabilities).
-
-No local clone/runtime was available in this session, so no fresh local test suite, browser E2E, or Supabase integration tests were claimed.
-
-## Next work, in priority order
-
-1. Fix dependency advisories without force-upgrading across incompatible major/minor ranges; verify exact patched Next.js and matching ESLint config compatibility.
-2. Add automated unit/integration coverage for server action validation, date validation, import behavior, and owner isolation; run real RLS tests in a disposable Supabase project.
-3. Fix any import idempotency/duplicate retry risks before treating browser migration as complete.
-4. Verify Preview environment variables and exercise all routes and user journeys.
-5. Review PR #1 diff and human approval; do not merge or deploy to production from this automation.
+## Release gate
+- [ ] Resolve all dependency advisories and pass npm audit.
+- [ ] Run latest CI on the final branch head.
+- [ ] Verify the latest Vercel Preview is READY and inspect logs.
+- [ ] Complete authenticated browser testing and two-account RLS isolation.
+- [ ] Enable leaked-password protection in Supabase Auth.
+- [ ] Resolve Vercel OWASP Core Ruleset plan requirement or explicitly accept current logging coverage.
+- [ ] Obtain human review and explicit release approval.
+- [ ] Do not merge or promote until the above gates are satisfied.
