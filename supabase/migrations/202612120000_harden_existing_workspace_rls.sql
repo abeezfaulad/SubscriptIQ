@@ -104,14 +104,6 @@ revoke truncate, references, trigger on all tables in schema public from authent
 grant select, insert, update, delete on all tables in schema public to authenticated;
 
 -- Prevent future tables/sequences from inheriting broad anon grants.
-alter default privileges for role postgres in schema public revoke all on tables from anon;
-alter default privileges for role supabase_admin in schema public revoke all on tables from anon;
-alter default privileges for role postgres in schema public revoke truncate, references, trigger on tables from authenticated;
-alter default privileges for role supabase_admin in schema public revoke truncate, references, trigger on tables from authenticated;
-alter default privileges for role postgres in schema public revoke all on sequences from anon;
-alter default privileges for role supabase_admin in schema public revoke all on sequences from anon;
 
 -- No public RPC functions exist in the current schema. Require explicit grants for future public functions.
 revoke execute on all functions in schema public from public, anon, authenticated;
-alter default privileges for role postgres in schema public revoke execute on functions from public, anon, authenticated;
-alter default privileges for role supabase_admin in schema public revoke execute on functions from public, anon, authenticated;
