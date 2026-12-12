@@ -4,7 +4,7 @@
 
 SubscriptIQ helps people understand recurring subscriptions, identify potentially wasted spending, compare overlapping services, plan renewals, and estimate savings. Its business-facing direction adds subscription plans and feature entitlements for SaaS providers.
 
-> **Project status:** The dashboard now has a Supabase-backed personal subscription data path on the `feat/full-stack-subscription-workspace` branch. The SQL migration must still be applied to the target Supabase project and the full application must pass build, runtime, RLS-isolation, authentication, and production checks before this work is considered production-ready. Organization workspaces, live B2B entitlement enforcement, billing integrations, and provider-side subscription integrations remain future work.
+> **Project status (12 December 2026):** Supabase-backed personal subscription persistence is implemented on the feature branch and its Vercel preview build is READY. The latest GitHub Actions run passes type generation, TypeScript, ESLint, and production build, but fails the dependency audit (9 advisories: 8 moderate, 1 critical). The migration has not been applied to a test Supabase project; live auth, RLS isolation, CRUD, and E2E verification remain outstanding. This branch is not production-ready. See the [verified engineering handoff](docs/DAILY_PROGRESS_2026-12-12.md). Organization workspaces, production B2B entitlement enforcement, billing integrations, and provider-side subscription integrations remain future work.
 
 ## Product areas
 
