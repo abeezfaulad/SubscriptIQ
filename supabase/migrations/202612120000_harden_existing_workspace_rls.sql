@@ -4,7 +4,7 @@
 
 do $migration$
 begin
-  if to_regclass('public.entitlements') is not null then
+  if to_regclass('public.entitlements') is not null and to_regclass('public.workspace_members') is not null then
     execute 'alter table public.entitlements enable row level security';
     execute 'drop policy if exists "Members can view entitlements" on public.entitlements';
     execute $policy$
@@ -18,7 +18,7 @@ begin
     $policy$;
   end if;
 
-  if to_regclass('public.plans') is not null then
+  if to_regclass('public.plans') is not null and to_regclass('public.workspace_members') is not null then
     execute 'alter table public.plans enable row level security';
     execute 'drop policy if exists "Members can view plans" on public.plans';
     execute $policy$
@@ -32,7 +32,7 @@ begin
     $policy$;
   end if;
 
-  if to_regclass('public.renewal_reminders') is not null then
+  if to_regclass('public.renewal_reminders') is not null and to_regclass('public.workspace_members') is not null then
     execute 'alter table public.renewal_reminders enable row level security';
     execute 'drop policy if exists "Members can view renewal reminders" on public.renewal_reminders';
     execute $policy$
@@ -61,7 +61,7 @@ begin
     $policy$;
   end if;
 
-  if to_regclass('public.workspaces') is not null then
+  if to_regclass('public.workspaces') is not null and to_regclass('public.workspace_members') is not null then
     execute 'alter table public.workspaces enable row level security';
     execute 'drop policy if exists "Owners and members can view workspaces" on public.workspaces';
     execute $policy$
@@ -94,6 +94,8 @@ $migration$;
 -- RLS does not constrain TRUNCATE, TRIGGER, or REFERENCES privileges.
 -- Remove all direct table access from anon and keep authenticated access to row-level DML only.
 revoke all privileges on all tables in schema public from anon;
+revoke all privileges on all sequences in schema public from anon;
+revoke usage on schema public from anon;
 revoke truncate, references, trigger on all tables in schema public from authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 
