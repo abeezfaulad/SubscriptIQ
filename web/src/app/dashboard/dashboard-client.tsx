@@ -79,6 +79,7 @@ const planFeatures = [
 
 export default function DashboardClient({ email, initialSubscriptions, storageReady }: { email: string; initialSubscriptions: Subscription[]; storageReady: boolean }) {
   const [view, setView] = useState<View>("overview");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [items, setItems] = useState<Subscription[]>(initialSubscriptions);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -223,7 +224,8 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
 
   return (
     <div className="si-shell">
-      <aside className="si-sidebar">
+      <aside id="si-primary-navigation" className={`si-sidebar ${mobileNavOpen ? "mobile-open" : ""}`}>
+        <button className="si-mobile-close" type="button" onClick={() => setMobileNavOpen(false)} aria-label="Close navigation">×</button>
         <a className="si-brand" href="/dashboard" onClick={(event) => { event.preventDefault(); setView("overview"); }}>
           <span className="si-brand-mark">S</span>
           <span><strong>SubscriptIQ</strong><small>SUBSCRIPTION INTELLIGENCE</small></span>
@@ -242,7 +244,7 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
               <button
                 className={`si-nav-item ${view === entry.id ? "active" : ""}`}
                 key={entry.id}
-                onClick={() => setView(entry.id)}
+                onClick={() => { setView(entry.id); setMobileNavOpen(false); }}
               >
                 <span className="si-nav-symbol">{entry.symbol}</span>
                 <span>{entry.label}</span>
@@ -267,9 +269,10 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
         </div>
       </aside>
 
+      {mobileNavOpen && <button className="si-nav-backdrop" type="button" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} />}
       <main className="si-main">
         <header className="si-topbar">
-          <div className="si-breadcrumb"><span>Workspace</span><span>/</span><strong>{currentHeading}</strong></div>
+          <div className="si-topbar-leading"><button className="si-menu-toggle" type="button" aria-label="Open navigation" aria-expanded={mobileNavOpen} aria-controls="si-primary-navigation" onClick={() => setMobileNavOpen(true)}>☰</button><div className="si-breadcrumb"><span>Workspace</span><span>/</span><strong>{currentHeading}</strong></div></div>
           <div className="si-top-actions">
             <span className="si-live-indicator"><i /> {storageReady ? "Cloud data connected" : "Database setup required"}</span>
             <button className="si-icon-button" title="Privacy and data" onClick={() => setView("privacy")}>⚙</button>
@@ -289,10 +292,10 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
             </div>
           </div>
 
-          <div className={`si-local-notice ${storageReady ? "" : "si-warning-notice"}`}>
+          {!storageReady && <div className="si-local-notice si-warning-notice" role="status">
             <span>ⓘ</span>
-            <span>{storageReady ? <><strong>Cloud workspace connected.</strong> Your subscription records are loaded from your signed-in account and protected by database Row Level Security.</> : <><strong>Database setup required.</strong> The subscriptions table is not available yet. Apply the migration in <code>supabase/migrations</code> before creating or editing records.</>}</span>
-          </div>
+            <span><strong>Database setup required.</strong> The subscriptions table is not available yet. Apply the migration in <code>supabase/migrations</code> before creating or editing records.</span>
+          </div>}
 
           {notice && <div className="si-toast" role="status"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss">×</button></div>}
 
