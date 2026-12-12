@@ -43,7 +43,7 @@ export async function createSubscription(input: SubscriptionInput): Promise<{ su
   if ("error" in auth) return { success: false, error: auth.error };
 
   const { data, error } = await auth.supabase
-    .from("subscriptions")
+    .from("personal_subscriptions")
     .insert({
       user_id: auth.userId,
       name: input.name.trim(),
@@ -71,7 +71,7 @@ export async function updateSubscription(id: string, updates: SubscriptionInput)
   if ("error" in auth) return { success: false, error: auth.error };
 
   const { data, error } = await auth.supabase
-    .from("subscriptions")
+    .from("personal_subscriptions")
     .update({
       name: updates.name.trim(),
       category: updates.category.trim(),
@@ -98,7 +98,7 @@ export async function deleteSubscription(id: string): Promise<{ success: boolean
   if ("error" in auth) return { success: false, error: auth.error };
 
   const { error, count } = await auth.supabase
-    .from("subscriptions")
+    .from("personal_subscriptions")
     .delete({ count: "exact" })
     .eq("id", id)
     .eq("user_id", auth.userId);
@@ -121,7 +121,7 @@ export async function importLegacySubscriptions(records: SubscriptionInput[]): P
   if ("error" in auth) return { success: false, error: auth.error };
 
   const { data, error } = await auth.supabase
-    .from("subscriptions")
+    .from("personal_subscriptions")
     .insert(records.map((record) => ({
       user_id: auth.userId,
       name: record.name.trim(),
