@@ -3,8 +3,8 @@
 ## Repository and deployment
 - Repository: `abeezfaulad/SubscriptIQ`.
 - Feature branch: `feat/full-stack-subscription-workspace`; PR #1 remains open and draft.
-- Latest branch head: `eeae094470e3a3c27cfcdf4ca712388668edfbe7` (`chore(deps): patch audited dependencies`).
-- Vercel Preview deployment: READY for the latest branch head. Alias: `https://subscriptiq-git-feat-full-stack-subscri-f6ab93-abeezfaulad-5356.vercel.app`.
+- Latest application/dependency code commit: `eeae094470e3a3c27cfcdf4ca712388668edfbe7` (`chore(deps): patch audited dependencies`); subsequent commits only updated documentation and CI configuration.
+- Vercel Preview for the application/dependency commit is READY. A later documentation-only deployment is building. Preview alias: `https://subscriptiq-git-feat-full-stack-subscri-f6ab93-abeezfaulad-5356.vercel.app`.
 - Latest GitHub Actions verification run: #36, run ID `48931838282`, completed successfully.
 - Production remains on `main`; no production promotion or merge was performed.
 - Preview protection is enabled through Vercel SSO. Automated page fetch received a Vercel security checkpoint, so browser-level visual or authenticated E2E verification is not claimed.
