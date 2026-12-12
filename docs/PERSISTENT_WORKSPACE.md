@@ -1,10 +1,13 @@
 # Persistent personal workspace
 
-SubscriptIQ stores personal subscription records in Supabase PostgreSQL. The authenticated user's UUID is the owner of each row. The browser receives only the user's own rows through the authenticated Supabase server client and Row Level Security.
+SubscriptIQ stores personal subscription records in the dedicated `public.personal_subscriptions` table. The existing `public.subscriptions` table belongs to the separate workspace-oriented data model and must not be reused for personal rows. The authenticated user's UUID owns each personal record. The browser receives only the user's own rows through the authenticated Supabase server client and Row Level Security.
 
-## Apply the migration
+## Migration order
 
-Apply `supabase/migrations/202612120001_create_personal_subscriptions.sql` to the Supabase project using the Supabase SQL Editor or the project's migration workflow. Do not paste credentials into source files.
+1. Apply `supabase/migrations/202612120000_harden_existing_workspace_rls.sql` to repair the existing workspace RLS predicates and least-privilege grants. It is conditional on the workspace tables existing and does not change or delete user rows.
+2. Apply `supabase/migrations/202612120001_create_personal_subscriptions.sql` to create the separate personal table and owner-scoped policies.
+
+The security migration is safe on a fresh project where the workspace tables are absent. Keep migration files in source control and verify the remote migration history after application.
 
 ## Data behavior
 
@@ -28,4 +31,4 @@ Only the publishable key belongs in browser-visible configuration. Never expose 
 
 ## Verification still required
 
-After applying the migration, test two separate user accounts and confirm that each can only read, create, update, and delete its own records. Also verify migration application, signup/confirmation, production deployment, and the browser's export behavior.
+After applying the personal-table migration, test two separate user accounts and confirm that each can only read, create, update, and delete its own records. Also verify signup/confirmation, dashboard CRUD, export behavior, and that workspace members can read only their own workspace's records. Do not claim two-account isolation until the tests are actually run.
