@@ -1,6 +1,6 @@
 # Data Model and Security
 
-This is a proposed persistent data model for the next backend milestone. It is not a claim that these tables already exist in the connected Supabase database.
+The feature branch now contains an initial personal-subscription migration at `supabase/migrations/202612120001_create_personal_subscriptions.sql`. This documents the schema and security model in source control; it does **not** establish that the migration has been applied to any connected Supabase database. The organization/B2B model below remains proposed.
 
 ## Personal subscription record
 
