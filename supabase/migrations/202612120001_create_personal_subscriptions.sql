@@ -1,7 +1,6 @@
--- SubscriptIQ personal subscription persistence.
--- Apply this migration to the Supabase project before enabling cloud-backed workspaces.
-
-create table if not exists public.subscriptions (
+-- Personal subscription storage is intentionally separate from the existing
+-- workspace-oriented public.subscriptions table.
+create table if not exists public.personal_subscriptions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   name text not null check (char_length(trim(name)) between 1 and 80),
@@ -16,14 +15,14 @@ create table if not exists public.subscriptions (
   updated_at timestamptz not null default now()
 );
 
-create index if not exists subscriptions_user_renewal_idx
-  on public.subscriptions (user_id, next_renewal_at)
+create index if not exists personal_subscriptions_user_renewal_idx
+  on public.personal_subscriptions (user_id, next_renewal_at)
   where status in ('active', 'trial', 'past_due');
 
-create index if not exists subscriptions_user_category_idx
-  on public.subscriptions (user_id, category);
+create index if not exists personal_subscriptions_user_category_idx
+  on public.personal_subscriptions (user_id, category);
 
-create or replace function public.set_subscriptiq_subscription_updated_at()
+create or replace function public.set_subscriptiq_personal_subscription_updated_at()
 returns trigger
 language plpgsql
 set search_path = ''
@@ -34,32 +33,33 @@ begin
 end;
 $subscriptiq$;
 
-drop trigger if exists subscriptions_set_updated_at on public.subscriptions;
-create trigger subscriptions_set_updated_at
-  before update on public.subscriptions
-  for each row execute function public.set_subscriptiq_subscription_updated_at();
+drop trigger if exists personal_subscriptions_set_updated_at on public.personal_subscriptions;
+create trigger personal_subscriptions_set_updated_at
+  before update on public.personal_subscriptions
+  for each row execute function public.set_subscriptiq_personal_subscription_updated_at();
 
-alter table public.subscriptions enable row level security;
+alter table public.personal_subscriptions enable row level security;
 
-drop policy if exists "Users can read their own subscriptions" on public.subscriptions;
-create policy "Users can read their own subscriptions"
-  on public.subscriptions for select to authenticated
+drop policy if exists "Users can read their own personal subscriptions" on public.personal_subscriptions;
+create policy "Users can read their own personal subscriptions"
+  on public.personal_subscriptions for select to authenticated
   using ((select auth.uid()) = user_id);
 
-drop policy if exists "Users can insert their own subscriptions" on public.subscriptions;
-create policy "Users can insert their own subscriptions"
-  on public.subscriptions for insert to authenticated
+drop policy if exists "Users can insert their own personal subscriptions" on public.personal_subscriptions;
+create policy "Users can insert their own personal subscriptions"
+  on public.personal_subscriptions for insert to authenticated
   with check ((select auth.uid()) = user_id);
 
-drop policy if exists "Users can update their own subscriptions" on public.subscriptions;
-create policy "Users can update their own subscriptions"
-  on public.subscriptions for update to authenticated
+drop policy if exists "Users can update their own personal subscriptions" on public.personal_subscriptions;
+create policy "Users can update their own personal subscriptions"
+  on public.personal_subscriptions for update to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
-drop policy if exists "Users can delete their own subscriptions" on public.subscriptions;
-create policy "Users can delete their own subscriptions"
-  on public.subscriptions for delete to authenticated
+drop policy if exists "Users can delete their own personal subscriptions" on public.personal_subscriptions;
+create policy "Users can delete their own personal subscriptions"
+  on public.personal_subscriptions for delete to authenticated
   using ((select auth.uid()) = user_id);
 
-grant select, insert, update, delete on public.subscriptions to authenticated;
+revoke all privileges on table public.personal_subscriptions from anon;
+grant select, insert, update, delete on table public.personal_subscriptions to authenticated;
