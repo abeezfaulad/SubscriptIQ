@@ -20,7 +20,7 @@ export default async function DashboardPage() {
       : "";
 
   const { data: rows, error: storageError } = await supabase
-    .from("subscriptions")
+    .from("personal_subscriptions")
     .select("id,name,category,amount,billing_cycle,next_renewal_at,last_used_at,status")
     .order("next_renewal_at", { ascending: true });
 
