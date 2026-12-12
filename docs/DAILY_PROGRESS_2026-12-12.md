@@ -30,7 +30,7 @@ Verification:
 - The personal table has four owner-scoped policies; UPDATE has both USING and WITH CHECK.
 - anon has no SELECT or INSERT privilege on the personal table.
 - authenticated retains row-level DML but no TRUNCATE, TRIGGER, or REFERENCES privilege on the personal table.
-- Database-level two-account RLS simulations passed for personal and workspace data. Temporary fixture rows were inserted inside transactions and rolled back: each simulated account saw only its own personal row and workspace records; cross-account UPDATE attempts affected zero rows.
+- Database-level two-account RLS simulations passed for personal and workspace data. Temporary fixtures were inserted inside transactions and rolled back: each simulated account saw only its own personal row and workspace records; cross-account UPDATE and DELETE attempts affected zero rows; an ownership-transfer UPDATE was rejected by WITH CHECK; an authenticated owner could insert their own record. A final privilege audit confirmed all eight public tables have RLS enabled, anon has no SELECT/INSERT privileges, and authenticated has no TRUNCATE/TRIGGER/REFERENCES privileges.
 - The existing workspace subscription table remains intact and retains its workspace-specific schema.
 - No existing user rows were inserted, updated, or deleted by the migrations.
 - Default-privilege changes apply to objects created by the postgres migration role. Supabase's separate supabase_admin default ACLs were not modified because the migration role lacks permission to alter another role's defaults.
