@@ -6,6 +6,7 @@ SubscriptIQ stores personal subscription records in the dedicated `public.person
 
 1. Apply `supabase/migrations/202612120000_harden_existing_workspace_rls.sql` to repair the existing workspace RLS predicates and least-privilege grants. It is conditional on the workspace tables existing and does not change or delete user rows.
 2. Apply `supabase/migrations/202612120001_create_personal_subscriptions.sql` to create the separate personal table and owner-scoped policies.
+3. Apply `supabase/migrations/202612120002_restrict_public_default_privileges.sql` to remove broad default grants for future objects created by the postgres migration role.
 
 The security migration is safe on a fresh project where the workspace tables are absent. Keep migration files in source control and verify the remote migration history after application.
 
