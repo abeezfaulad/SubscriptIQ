@@ -35,7 +35,7 @@ Verification after application:
 
 ## Remaining Supabase items
 - Supabase Security Advisor still reports leaked-password protection disabled. This setting must be enabled in Supabase Auth settings; the available connected actions do not expose an Auth config update.
-- Run two-account isolation tests for personal and workspace data before release.
+- Database-level two-account RLS simulations passed for personal and workspace tables. Temporary fixture rows were inserted inside a transaction and rolled back: each simulated user saw only their own personal row and workspace records; cross-account UPDATE attempts affected zero rows. These are policy-level SQL tests, not full browser/session E2E tests.
 - Confirm workspace membership bootstrap/role-management behavior with product requirements.
 - Confirm database backup/PITR policy and retention against the chosen plan.
 - Security advisor currently reports no critical findings; one warning remains for leaked-password protection. Several unused-index notices are expected on empty tables and should be reassessed after real query traffic.
@@ -43,7 +43,7 @@ Verification after application:
 ## Vercel changes and findings
 - Vercel project `subscriptiq` has SSO protection enabled for preview deployments and firewall enabled.
 - Branch-scoped Preview variables for Supabase URL, publishable key, and site URL are present and encrypted; no values are included here.
-- Prior runtime logs recorded 11 missing-Supabase-config errors across 4 users on older deployments. The latest deployment was created after the branch variables were added; recheck current deployment logs before release.
+- Prior runtime logs recorded 11 missing-Supabase-config errors across 4 users on older deployments. Branch-scoped Preview variables were present on the later deployments. The latest 30-minute Preview runtime-log query returned no errors; older deployment history still contains a separate dashboard prerender Date.now() warning, which has not recurred in the recent window.
 - Bot protection was changed from log-only to challenge and verified in the active firewall config.
 - SQLi/XSS/RCE CRS rules could not be changed because Vercel returned HTTP 402: OWASP Core Ruleset must be enabled on the team's plan.
 - The latest automated page fetch returned a Vercel Security Checkpoint, not the app. Do not disable SSO to make testing easier.
@@ -71,8 +71,8 @@ Do not use `npm audit fix --force`. Update compatible transitive dependencies, u
 ## Release gate
 - [ ] Resolve all dependency advisories and pass npm audit.
 - [ ] Run latest CI on the final branch head.
-- [ ] Verify the latest Vercel Preview is READY and inspect logs.
-- [ ] Complete authenticated browser testing and two-account RLS isolation.
+- [ ] Verify the newest Vercel Preview deployment is READY and inspect logs (the latest branch-only deployment was still BUILDING at the last check; the prior app-code deployment was READY).
+- [ ] Complete authenticated browser testing and real two-account sign-in/session isolation (database-level RLS simulations already pass).
 - [ ] Enable leaked-password protection in Supabase Auth.
 - [ ] Resolve Vercel OWASP Core Ruleset plan requirement or explicitly accept current logging coverage.
 - [ ] Obtain human review and explicit release approval.
