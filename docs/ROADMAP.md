@@ -1,5 +1,13 @@
 # SubscriptIQ Roadmap
 
+## Phase 0 — Release security and verification gate
+
+- [ ] Resolve all currently reported dependency advisories with a coordinated, non-force update of Next.js, matching `eslint-config-next`, and vulnerable transitive packages.
+- [ ] Regenerate `web/package-lock.json` using the supported Node/npm toolchain and confirm a clean `npm ci`.
+- [ ] Require `npm audit --audit-level=moderate` to pass; do not suppress or downgrade the gate.
+- [ ] Re-run type generation, TypeScript, ESLint, production build, and available automated tests on the final PR head.
+- [ ] Verify the Preview environment variables and run authenticated browser tests before considering the Supabase-backed workspace release-ready.
+
 ## Phase 1 — Stable MVP dashboard
 
 - [ ] Confirm dashboard route renders the interactive client component.
