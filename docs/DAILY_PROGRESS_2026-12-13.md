@@ -33,7 +33,7 @@
 - Run #45 completed successfully: 5/5 tests passed; Next route type generation, TypeScript, ESLint, production build, and npm audit all passed.
 - npm audit output: found 0 vulnerabilities.
 - Run #44 initially exposed incorrect escaping in the new date regex; this was corrected, and run #45 passed on the corrected helper.
-- Vercel returned success for code commit 6846a342997d57e1fa31ef3cf1e99c20bbbd4c2b. The final documentation-only handoff commit is ae1442863aa4f5f943d266b34bed097cf48093df and its Vercel status was pending at last check.
+- Vercel returned success for code commit 6846a342997d57e1fa31ef3cf1e99c20bbbd4c2b. Subsequent commits only refreshed handoff/known-limitations documentation; the latest documentation-only commit was not separately CI-checked.
 - The CI run covered code commit 6846a342..., not the later documentation-only handoff commit. No code changed after the passing run.
 - No database migration was applied, no production data or secrets were changed, and no branch was merged.
 - Real browser authentication/session-isolation/CRUD E2E remains unverified; Preview SSO prevented automated visual access in the prior review.
