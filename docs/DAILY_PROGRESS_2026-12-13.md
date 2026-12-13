@@ -45,3 +45,31 @@
 4. Resolve or explicitly accept Vercel's HTTP 402 limitation for OWASP Core Ruleset enforcement; CRS actions remain log-only.
 5. Review the Vercel unrs-resolver@1.12.2 install-script approval warning.
 6. Do not promote based only on a passing build or Preview status.
+
+
+## Follow-up hardening — idempotent legacy import
+
+### Defect found
+The earlier storage-resilience path correctly retained the browser copy if localStorage cleanup failed, but a retry after an ambiguous server response could still insert duplicate database rows. A UI warning alone was not a durable integrity guarantee.
+
+### Change implemented
+- Added `web/src/lib/legacy-import-ids.mjs` and its declaration.
+- The server derives deterministic UUIDv8-style IDs from the authenticated user and each normalized legacy record.
+- Duplicate-identical rows inside one payload receive occurrence numbers, preserving intentional duplicates in the original payload.
+- Legacy inserts now use `upsert(..., { onConflict: "id", ignoreDuplicates: true })`, so retries skip rows already imported rather than overwriting user edits.
+- The browser keeps the import lock until persistence and local cleanup handling finish; ambiguous outcomes explicitly tell users retries are safe.
+- Added five regression tests for repeat determinism, duplicate-row distinction, account scoping, content changes, and invalid input.
+- No schema change or database migration was needed.
+
+### Live service checks
+- Supabase project `mxhwxocbtznjvqaciwbw` is ACTIVE_HEALTHY (PostgreSQL 17.11).
+- The project records the three expected migrations: workspace RLS hardening, personal subscriptions, and default privilege restrictions.
+- Live schema inspection confirmed `public.personal_subscriptions` exists and RLS is enabled on all eight inspected public tables.
+- All inspected public tables currently have zero rows; the read confirms schema state, not live user-data behavior.
+- Current security advisor: leaked-password protection disabled.
+- Performance advisor: seven indexes currently unused; retain pending representative workload instead of removing them prematurely.
+
+### Verification still required
+- GitHub Actions must run on the new import-idempotency commit. Earlier run #48 passed the pre-follow-up head only.
+- Real-browser authenticated tests and independent review are still not complete.
+- No migration, production data, auth setting, secret, or production deployment was changed.

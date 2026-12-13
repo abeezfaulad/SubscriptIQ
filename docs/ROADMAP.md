@@ -16,6 +16,7 @@
 - [x] Add owner-scoped SELECT / INSERT / UPDATE / DELETE RLS policies.
 - [x] Add one-time legacy browser import and JSON export.
 - [x] Add parser regression coverage and preserve local data when browser storage is unavailable.
+- [x] Make legacy-import retries idempotent with stable account-scoped row IDs and conflict-safe inserts.
 - [ ] Complete real-browser CRUD and session-isolation tests using two independent accounts.
 - [ ] Verify accessibility and responsive behavior across phone, tablet, and desktop.
 

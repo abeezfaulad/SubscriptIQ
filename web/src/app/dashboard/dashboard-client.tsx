@@ -172,36 +172,56 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
   async function importLegacyData() {
     const storageKey = "subscriptiq.dashboard.v1";
     let raw: string | null;
+
     try {
       raw = window.localStorage.getItem(storageKey);
     } catch {
       setNotice("This browser does not allow access to its saved workspace. Your cloud data is unchanged.");
       return;
     }
-    if (!raw) { setNotice("No previous browser workspace was found on this device."); return; }
+
+    if (!raw) {
+      setNotice("No previous browser workspace was found on this device.");
+      return;
+    }
+
     const parsed = parseLegacySubscriptions(raw);
     if (!parsed.ok) {
       setNotice(parsed.message);
       return;
     }
+
     const candidates = parsed.records;
     if (candidates.length === 0) {
       setNotice("This browser contains only sample subscriptions; there is no personal data to import.");
       return;
     }
+
     setIsImporting(true);
-    let result: Awaited<ReturnType<typeof importLegacySubscriptions>>;
-    try { result = await importLegacySubscriptions(candidates); }
-    catch { setIsImporting(false); setNotice("Import failed unexpectedly. Your local copy has been kept."); return; }
-    setIsImporting(false);
-    if (!result.success || !result.subscriptions) { setNotice(result.error ?? "Import failed. Your local copy has been kept."); return; }
     try {
-      window.localStorage.removeItem(storageKey);
-      setItems((current) => [...result.subscriptions!, ...current]);
-      setNotice(`Imported ${result.subscriptions.length} subscriptions from this browser.`);
+      const result = await importLegacySubscriptions(candidates);
+      if (!result.success || !result.subscriptions) {
+        setNotice(result.error ?? "Import failed. Your local copy has been kept.");
+        return;
+      }
+
+      const imported = result.subscriptions;
+      const skipped = candidates.length - imported.length;
+      const summary = imported.length === 0
+        ? `All ${candidates.length} legacy subscriptions were already imported. No duplicates were created.`
+        : `Imported ${imported.length} subscriptions${skipped > 0 ? `; skipped ${skipped} already imported` : ""}.`;
+
+      setItems((current) => [...imported, ...current]);
+      try {
+        window.localStorage.removeItem(storageKey);
+        setNotice(`${summary} The previous browser copy was cleared.`);
+      } catch {
+        setNotice(`${summary} This browser could not clear the old copy. You can retry safely; previously imported rows will be skipped.`);
+      }
     } catch {
-      setItems((current) => [...result.subscriptions!, ...current]);
-      setNotice(`Imported ${result.subscriptions.length} subscriptions, but this browser could not clear the old local copy. Do not retry the import; clear the legacy browser key after confirming the cloud records.`);
+      setNotice("The import result could not be confirmed. Your local copy has been kept. Retrying is safe; previously imported rows will be skipped.");
+    } finally {
+      setIsImporting(false);
     }
   }
 

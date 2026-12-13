@@ -10,7 +10,7 @@ Last repository review: 13 December 2026.
 - Personal data is separated from the existing workspace-oriented `public.subscriptions` schema.
 - Three SQL migrations define workspace RLS/grant hardening, the personal table and owner policies, and restricted default privileges. The PR records that these were applied and audited on its connected Supabase project; do not infer that any other Supabase project has them.
 - Dashboard includes spend summaries, renewal list, inactivity signals, category overlap, savings simulation, search/filter, and JSON export. These are client-side calculations over loaded records, not external-provider integrations or AI predictions.
-- Legacy import excludes demo rows, validates records, caps the batch, and removes the browser copy only after successful database persistence. The 13 December follow-up adds isolated parser regression tests and handles browser storage access/cleanup failures.
+- Legacy import excludes demo rows, validates records, caps the batch, and removes the browser copy only after successful database persistence. Stable account-scoped deterministic IDs and `ON CONFLICT DO NOTHING` make retries of the same legacy record payload idempotent, including ambiguous network outcomes and blocked local-storage cleanup. Existing records created through the normal Add flow are not automatically deduplicated against legacy imports.
 - The feature branch contains security headers and dependency updates. Its latest recorded CI audit reported zero vulnerabilities.
 
 ## Verified repository and CI state (13 December 2026)
@@ -26,6 +26,8 @@ Last repository review: 13 December 2026.
 ## Remaining limitations and release gates
 
 - Complete real browser signup, email confirmation, login, refresh, logout, expired-link, and authenticated CRUD journeys with at least two real test accounts.
+- The SubscriptIQ Supabase project was directly inspected: it is ACTIVE_HEALTHY, records the three expected migrations, and has RLS enabled on all eight public tables. Live table inspection showed zero rows across those tables, so this verifies schema state rather than populated-user behavior.
+- Supabase's current security checks report leaked-password protection disabled. The performance advisor reports seven unused indexes; with all inspected public tables at zero rows, do not remove them based solely on this early signal. Re-evaluate after representative workload exists.
 - Enable Supabase Auth leaked-password protection if the connected plan supports it; it was reported disabled in the latest security handoff.
 - Vercel SQLi/XSS/RCE OWASP Core Ruleset enforcement remains log-only because the plan returned HTTP 402. Do not describe this as blocking protection.
 - Review the Vercel install-script approval warning for `unrs-resolver@1.12.2`; do not weaken package-script policy without reviewing the script.
