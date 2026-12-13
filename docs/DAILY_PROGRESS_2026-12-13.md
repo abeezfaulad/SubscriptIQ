@@ -19,7 +19,7 @@
 ## Files changed
 - web/src/app/dashboard/dashboard-client.tsx
 - web/src/lib/legacy-storage.mjs
-- web/src/lib/legacy-storage.d.ts
+- web/src/lib/legacy-storage.d.mts
 - web/test/legacy-storage.test.mjs
 - web/package.json
 - README.md
