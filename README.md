@@ -22,7 +22,7 @@ SubscriptIQ helps people understand recurring subscriptions, identify potentiall
 - React and TypeScript
 - Tailwind CSS and project-specific CSS
 - Supabase Auth using `@supabase/ssr` and `@supabase/supabase-js`
-- Supabase PostgreSQL and Row Level Security for personal subscription records (migration supplied; application pending)
+- Supabase PostgreSQL and Row Level Security for personal subscription records (implemented on the feature branch; release gates remain)
 - Vercel deployment
 
 ## Local development
