@@ -5,14 +5,13 @@ import { logout } from "../login/actions";
 import { createSubscription, deleteSubscription, updateSubscription, importLegacySubscriptions } from "./actions";
 import type { Subscription, SubscriptionInput, SubscriptionStatus, BillingCycle } from "../../lib/subscriptions";
 import { annualizedSpendMinorUnits, formatInrMinorUnits, monthlyEquivalentMinorUnits, sumMonthlyEquivalentMinorUnits } from "../../lib/financial.mjs";
+import { addDaysToDateOnly, dateOnlyDisplayParts, daysBetweenDateOnly, formatDateOnly, todayDateOnly } from "../../lib/date-only.mjs";
 import { parseLegacySubscriptions } from "../../lib/legacy-storage.mjs";
 
 type View = "overview" | "subscriptions" | "guardian" | "savings" | "renewals" | "entitlements" | "privacy";
 
 function dateInDays(days: number) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return date.toISOString().slice(0, 10);
+  return addDaysToDateOnly(todayDateOnly(), days);
 }
 
 function money(value: number) {
@@ -28,19 +27,12 @@ function monthlyCost(item: Subscription) {
 }
 
 function formatDate(value: string) {
-  if (!value) return "Not set";
-  const parsed = new Date(`${value}T00:00:00`);
-  if (Number.isNaN(parsed.getTime())) return "Not set";
-  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(parsed);
+  return formatDateOnly(value) ?? "Not set";
 }
 
 function daysFromToday(value: string) {
   if (!value) return Number.POSITIVE_INFINITY;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const target = new Date(`${value}T00:00:00`);
-  if (Number.isNaN(target.getTime())) return Number.POSITIVE_INFINITY;
-  return Math.ceil((target.getTime() - today.getTime()) / 86_400_000);
+  return daysBetweenDateOnly(todayDateOnly(), value) ?? Number.POSITIVE_INFINITY;
 }
 
 function daysSince(value: string) {
@@ -397,7 +389,7 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
 
               {view === "renewals" && (
                 <section className="si-panel si-table-panel"><div className="si-panel-heading"><div><h2>Renewal calendar</h2><p>Upcoming renewal dates for active and trial services</p></div><span className="si-panel-tag">NEXT 30 DAYS · {upcoming.length}</span></div>
-                  {upcoming.length === 0 ? <EmptyState title="No upcoming renewals" body="Your next 30 days are clear." /> : <div className="si-renewal-calendar">{upcoming.map((item) => <div className="si-calendar-row" key={item.id}><div className="si-calendar-date"><strong>{new Date(`${item.nextRenewal}T00:00:00`).getDate()}</strong><small>{new Intl.DateTimeFormat("en-IN", { month: "short" }).format(new Date(`${item.nextRenewal}T00:00:00`))}</small></div><div className="si-calendar-copy"><strong>{item.name}</strong><small>{item.category} · {item.cycle} billing</small></div><div className="si-calendar-amount"><strong>{money(item.amount)}</strong><small>{item.cycle}</small></div><span className={`si-due ${daysFromToday(item.nextRenewal) <= 3 ? "urgent" : ""}`}>{daysFromToday(item.nextRenewal) === 0 ? "Today" : `In ${daysFromToday(item.nextRenewal)} days`}</span></div>)}</div>}
+                  {upcoming.length === 0 ? <EmptyState title="No upcoming renewals" body="Your next 30 days are clear." /> : <div className="si-renewal-calendar">{upcoming.map((item) => <div className="si-calendar-row" key={item.id}><div className="si-calendar-date"><strong>{dateOnlyDisplayParts(item.nextRenewal)?.day ?? "—"}</strong><small>{dateOnlyDisplayParts(item.nextRenewal)?.month ?? "—"}</small></div><div className="si-calendar-copy"><strong>{item.name}</strong><small>{item.category} · {item.cycle} billing</small></div><div className="si-calendar-amount"><strong>{money(item.amount)}</strong><small>{item.cycle}</small></div><span className={`si-due ${daysFromToday(item.nextRenewal) <= 3 ? "urgent" : ""}`}>{daysFromToday(item.nextRenewal) === 0 ? "Today" : `In ${daysFromToday(item.nextRenewal)} days`}</span></div>)}</div>}
                 </section>
               )}
 
