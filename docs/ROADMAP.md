@@ -1,68 +1,55 @@
 # SubscriptIQ Roadmap
 
-## Phase 0 — Release security and verification gate
+## Phase 0 — Dependency and application release hardening
 
-- [ ] Resolve all currently reported dependency advisories with a coordinated, non-force update of Next.js, matching `eslint-config-next`, and vulnerable transitive packages.
-- [ ] Regenerate `web/package-lock.json` using the supported Node/npm toolchain and confirm a clean `npm ci`.
-- [ ] Require `npm audit --audit-level=moderate` to pass; do not suppress or downgrade the gate.
-- [ ] Re-run type generation, TypeScript, ESLint, production build, and available automated tests on the final PR head.
-- [ ] Verify the Preview environment variables and run authenticated browser tests before considering the Supabase-backed workspace release-ready.
+- [x] Upgrade Next.js and matching `eslint-config-next` to 16.5.1.
+- [x] Patch audited `cross-spawn` and `minimatch` dependencies without force upgrades.
+- [x] Pass route type generation, TypeScript, ESLint, production build, and moderate-level npm audit on the feature branch.
+- [x] Add standard browser security headers and pin GitHub Actions to immutable action SHAs.
+- [ ] Obtain independent human review and confirm the final PR head remains green.
 
-## Phase 1 — Stable MVP dashboard
+## Phase 1 — Personal subscription workspace
 
-- [ ] Confirm dashboard route renders the interactive client component.
-- [ ] Confirm dashboard stylesheet is imported and no global CSS conflict breaks it.
-- [ ] Verify responsive layout at phone, tablet, laptop, and desktop sizes.
-- [ ] Verify add, edit, remove, search, and filter subscription flows against a live test database.
-- [ ] Test spend calculations, category breakdown, leak threshold, overlap signals, savings scenarios, and renewal ordering.
-- [ ] Clearly label sample/demo records.
+- [x] Route signed-in users to the interactive dashboard and load their own rows.
+- [x] Add authenticated create, update, delete, search, and filter workflows.
+- [x] Persist records in a dedicated personal table rather than reusing the workspace schema.
+- [x] Add owner-scoped SELECT / INSERT / UPDATE / DELETE RLS policies.
+- [x] Add one-time legacy browser import and JSON export.
+- [x] Add parser regression coverage and preserve local data when browser storage is unavailable.
+- [ ] Complete real-browser CRUD and session-isolation tests using two independent accounts.
+- [ ] Verify accessibility and responsive behavior across phone, tablet, and desktop.
 
-## Phase 2 — Reliable authentication
+## Phase 2 — Authentication and operational security
 
-- [ ] Verify custom SMTP sender domain and provider credentials.
-- [ ] Verify Confirm signup template uses the correct Supabase confirmation URL.
-- [ ] Verify production Site URL and callback allowlist.
-- [ ] Test signup, confirmation, login, refresh, logout, and expired/invalid links.
-- [ ] Review auth logs and provider delivery logs for failures.
+- [ ] Verify signup, email confirmation, login, refresh, logout, password recovery, and expired links in a real browser.
+- [ ] Enable leaked-password protection if supported by the active Supabase plan.
+- [ ] Review and resolve or explicitly accept the Vercel OWASP Core Ruleset plan limitation.
+- [ ] Review the `unrs-resolver` install-script approval warning before changing package policy.
+- [ ] Confirm backups/PITR, retention, monitoring, and incident-response procedures.
 
-## Phase 3 — Persistent personal data
+## Phase 3 — Subscription intelligence
 
-- [x] Add an initial personal-subscription PostgreSQL schema and migration on the full-stack feature branch.
-- [x] Add owner-scoped RLS policies for select, insert, update, and delete.
-- [x] Add authenticated server-side create, read, update, and delete paths.
-- [x] Replace the dashboard's local-only source of truth with server-loaded Supabase records.
-- [ ] Apply the migration to the connected Supabase project and verify the resulting schema.
-- [ ] Run two-account RLS isolation tests and verify cross-device behavior.
-- [x] Add a guarded one-time import path for valid existing browser-local records; remove the browser copy only after successful persistence.
-- [ ] Verify the legacy import path with representative and malformed browser data.
-- [ ] Test that users cannot read or change another user's records.
-
-## Phase 4 — Subscription intelligence improvements
-
-- [ ] Make inactivity threshold configurable.
-- [ ] Let users confirm or dismiss leak suggestions.
-- [ ] Improve overlap categories and allow manual grouping.
-- [ ] Add currency and billing-cycle handling.
+- [ ] Make inactivity thresholds configurable and let users dismiss/confirm signals.
+- [ ] Improve overlap categories and support user-defined grouping.
+- [ ] Add multi-currency storage and explicit conversion/reporting rules.
 - [ ] Add timezone-aware renewal presentation.
-- [ ] Add notification delivery only after a trusted provider and consent model are configured.
+- [ ] Add notification delivery only after a trusted provider, consent model, and delivery monitoring are defined.
 
-## Phase 5 — B2B Entitlement Engine
+## Phase 4 — B2B entitlement engine
 
-- [ ] Add organization workspaces and membership roles.
-- [ ] Add plans, features, limits, and entitlement rules.
-- [ ] Add customer subscription lifecycle management.
-- [ ] Implement a server-side entitlement resolver.
-- [ ] Enforce feature access in protected server/API operations.
-- [ ] Add audit trails for important plan and access changes.
+- [ ] Add organization workspaces and membership-role lifecycle management.
+- [ ] Define plans, feature entitlements, limits, and server-side resolution.
+- [ ] Enforce entitlement checks in protected server/API operations.
+- [ ] Add audit trails for plan, membership, and access changes.
 
-## Phase 6 — Billing and integrations
+## Phase 5 — Billing and integrations
 
 - [ ] Select a payment provider and define supported regions/currencies.
-- [ ] Implement verified webhook handling and idempotency.
-- [ ] Map provider billing states to internal subscription states.
-- [ ] Add external-service integrations only where supported by official APIs and user authorization.
+- [ ] Implement verified, idempotent webhook handling.
+- [ ] Map provider billing states to internal lifecycle states.
+- [ ] Add external-service integrations only through official APIs and user authorization.
 - [ ] Add operational monitoring and incident handling.
 
 ## Release criteria
 
-A release should not be considered production-ready until build checks pass, core flows have been tested, RLS and authorization have been reviewed, secrets are protected, and the production deployment is verified.
+Do not call a release production-ready until the final PR has independent review, automated checks pass, authenticated browser journeys and RLS boundaries are tested, Auth security settings are addressed, secrets are protected, and the production deployment is explicitly verified.
