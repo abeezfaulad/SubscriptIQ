@@ -334,7 +334,7 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
                         <div className="si-category-list">
                           {categoryCounts.slice(0, 6).map(([category, count], index) => {
                             const totalMinor = sumMonthlyEquivalentMinorUnits(activeItems.filter((item) => item.category === category));
-                            const percent = monthlyTotalMinor > 0n ? Number((totalMinor * 10000n) / monthlyTotalMinor) / 100 : 0;
+                            const percent = monthlyTotalMinor > BigInt(0) ? Number((totalMinor * 1000BigInt(0)) / monthlyTotalMinor) / 100 : 0;
                             return <div className="si-category-row" key={category}><div className="si-category-top"><span><i className={`si-category-dot dot-${index % 5}`} />{category}<small>{count} service{count === 1 ? "" : "s"}</small></span><strong>{formatInrMinorUnits(totalMinor)}</strong></div><div className="si-progress-track"><span className={`si-progress-fill fill-${index % 5}`} style={{ width: `${percent}%` }} /></div></div>;
                           })}
                         </div>
@@ -388,7 +388,7 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
 
               {view === "savings" && (
                 <div className="si-stack">
-                  <section className="si-savings-hero"><div><span className="si-eyebrow">WHAT-IF PLANNER</span><h2>Model a lighter subscription stack.</h2><p>Select services to include in a hypothetical cancellation scenario. Nothing is cancelled automatically.</p></div><div className="si-savings-total"><small>SCENARIO SAVINGS</small><strong>{formatInrMinorUnits(savingsMonthlyMinor)}</strong><span>per month · {formatInrMinorUnits(savingsMonthlyMinor * 12n)} per year</span></div></section>
+                  <section className="si-savings-hero"><div><span className="si-eyebrow">WHAT-IF PLANNER</span><h2>Model a lighter subscription stack.</h2><p>Select services to include in a hypothetical cancellation scenario. Nothing is cancelled automatically.</p></div><div className="si-savings-total"><small>SCENARIO SAVINGS</small><strong>{formatInrMinorUnits(savingsMonthlyMinor)}</strong><span>per month · {formatInrMinorUnits(savingsMonthlyMinor * BigInt(12))} per year</span></div></section>
                   <section className="si-panel"><div className="si-panel-heading"><div><h2>Choose subscriptions to review</h2><p>Select the services you are considering removing</p></div><button className="si-text-button" onClick={() => setSelectedSavings([])}>Clear selection</button></div>
                     {activeItems.length === 0 ? <EmptyState title="Nothing to simulate yet" body="Add a subscription to start a savings scenario." /> : <div className="si-scenario-list">{activeItems.map((item) => <label className={`si-scenario-row ${selectedSavings.includes(item.id) ? "selected" : ""}`} key={item.id}><input type="checkbox" checked={selectedSavings.includes(item.id)} onChange={(event) => setSelectedSavings((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} /><span className="si-service-icon">{item.name.slice(0, 1)}</span><span className="si-scenario-copy"><strong>{item.name}</strong><small>{item.category} · {item.cycle}</small></span><strong>{formatInrMinorUnits(monthlyCost(item))}/mo</strong></label>)}</div>}
                   </section>
