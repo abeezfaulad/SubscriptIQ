@@ -4,17 +4,9 @@ import { useMemo, useState, type FormEvent } from "react";
 import { logout } from "../login/actions";
 import { createSubscription, deleteSubscription, updateSubscription, importLegacySubscriptions } from "./actions";
 import type { Subscription, SubscriptionInput, SubscriptionStatus, BillingCycle } from "../../lib/subscriptions";
+import { parseLegacySubscriptions } from "../../lib/legacy-storage.mjs";
 
 type View = "overview" | "subscriptions" | "guardian" | "savings" | "renewals" | "entitlements" | "privacy";
-
-function isLegacySubscription(value: unknown): value is SubscriptionInput {
-  if (!value || typeof value !== "object") return false;
-  const item = value as Record<string, unknown>;
-  return typeof item.name === "string" && typeof item.category === "string" &&
-    typeof item.amount === "number" && (item.cycle === "Monthly" || item.cycle === "Yearly") &&
-    typeof item.nextRenewal === "string" && typeof item.lastUsed === "string" &&
-    (item.status === "Active" || item.status === "Trial" || item.status === "Past due" || item.status === "Cancelled");
-}
 
 function dateInDays(days: number) {
   const date = new Date();
@@ -179,36 +171,58 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
 
   async function importLegacyData() {
     const storageKey = "subscriptiq.dashboard.v1";
-    const raw = window.localStorage.getItem(storageKey);
-    if (!raw) { setNotice("No previous browser workspace was found on this device."); return; }
-    let parsed: unknown;
-    try { parsed = JSON.parse(raw); } catch { setNotice("The previous browser data is not valid JSON. The original copy has been kept."); return; }
-    if (!Array.isArray(parsed) || parsed.length === 0 || parsed.length > 500) {
-      setNotice("The previous browser data contains unsupported records. The original copy has been kept.");
+    let raw: string | null;
+
+    try {
+      raw = window.localStorage.getItem(storageKey);
+    } catch {
+      setNotice("This browser does not allow access to its saved workspace. Your cloud data is unchanged.");
       return;
     }
-    const candidates = parsed.filter((value) => {
-      if (!value || typeof value !== "object") return true;
-      const record = value as Record<string, unknown>;
-      return !(typeof record.id === "string" && record.id.startsWith("demo-"));
-    });
+
+    if (!raw) {
+      setNotice("No previous browser workspace was found on this device.");
+      return;
+    }
+
+    const parsed = parseLegacySubscriptions(raw);
+    if (!parsed.ok) {
+      setNotice(parsed.message);
+      return;
+    }
+
+    const candidates = parsed.records;
     if (candidates.length === 0) {
       setNotice("This browser contains only sample subscriptions; there is no personal data to import.");
       return;
     }
-    if (candidates.length > 250 || !candidates.every(isLegacySubscription)) {
-      setNotice("The previous browser data contains unsupported records. The original copy has been kept.");
-      return;
-    }
+
     setIsImporting(true);
-    let result: Awaited<ReturnType<typeof importLegacySubscriptions>>;
-    try { result = await importLegacySubscriptions(candidates); }
-    catch { setIsImporting(false); setNotice("Import failed unexpectedly. Your local copy has been kept."); return; }
-    setIsImporting(false);
-    if (!result.success || !result.subscriptions) { setNotice(result.error ?? "Import failed. Your local copy has been kept."); return; }
-    window.localStorage.removeItem(storageKey);
-    setItems((current) => [...result.subscriptions!, ...current]);
-    setNotice(`Imported ${result.subscriptions.length} subscriptions from this browser.`);
+    try {
+      const result = await importLegacySubscriptions(candidates);
+      if (!result.success || !result.subscriptions) {
+        setNotice(result.error ?? "Import failed. Your local copy has been kept.");
+        return;
+      }
+
+      const imported = result.subscriptions;
+      const skipped = candidates.length - imported.length;
+      const summary = imported.length === 0
+        ? `All ${candidates.length} legacy subscriptions were already imported. No duplicates were created.`
+        : `Imported ${imported.length} subscriptions${skipped > 0 ? `; skipped ${skipped} already imported` : ""}.`;
+
+      setItems((current) => [...imported, ...current]);
+      try {
+        window.localStorage.removeItem(storageKey);
+        setNotice(`${summary} The previous browser copy was cleared.`);
+      } catch {
+        setNotice(`${summary} This browser could not clear the old copy. You can retry safely; previously imported rows will be skipped.`);
+      }
+    } catch {
+      setNotice("The import result could not be confirmed. Your local copy has been kept. Retrying is safe; previously imported rows will be skipped.");
+    } finally {
+      setIsImporting(false);
+    }
   }
 
   function exportData() {

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "../../lib/supabase/server";
 import type { Subscription, SubscriptionInput } from "../../lib/subscriptions";
 import { toSubscription } from "../../lib/subscriptions";
+import { createLegacyImportIds } from "../../lib/legacy-import-ids.mjs";
 
 const columns = "id,name,category,amount,billing_cycle,next_renewal_at,last_used_at,status";
 
@@ -120,19 +121,23 @@ export async function importLegacySubscriptions(records: SubscriptionInput[]): P
   const auth = await authenticatedClient();
   if ("error" in auth) return { success: false, error: auth.error };
 
+  const importIds = createLegacyImportIds(auth.userId, records);
+  const payload = records.map((record, index) => ({
+    id: importIds[index],
+    user_id: auth.userId,
+    name: record.name.trim(),
+    category: record.category.trim(),
+    amount: record.amount,
+    currency: "INR",
+    billing_cycle: record.cycle === "Yearly" ? "yearly" : "monthly",
+    next_renewal_at: record.nextRenewal,
+    last_used_at: record.lastUsed || null,
+    status: record.status === "Trial" ? "trial" : record.status === "Past due" ? "past_due" : record.status === "Cancelled" ? "cancelled" : "active",
+  }));
+
   const { data, error } = await auth.supabase
     .from("personal_subscriptions")
-    .insert(records.map((record) => ({
-      user_id: auth.userId,
-      name: record.name.trim(),
-      category: record.category.trim(),
-      amount: record.amount,
-      currency: "INR",
-      billing_cycle: record.cycle === "Yearly" ? "yearly" : "monthly",
-      next_renewal_at: record.nextRenewal,
-      last_used_at: record.lastUsed || null,
-      status: record.status === "Trial" ? "trial" : record.status === "Past due" ? "past_due" : record.status === "Cancelled" ? "cancelled" : "active",
-    })))
+    .upsert(payload, { onConflict: "id", ignoreDuplicates: true })
     .select(columns);
 
   if (error || !data) return { success: false, error: "The previous browser records could not be imported. Your local copy has been kept unchanged." };
