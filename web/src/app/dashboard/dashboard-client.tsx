@@ -4,7 +4,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { logout } from "../login/actions";
 import { createSubscription, deleteSubscription, updateSubscription, importLegacySubscriptions } from "./actions";
 import type { Subscription, SubscriptionInput, SubscriptionStatus, BillingCycle } from "../../lib/subscriptions";
-import { parseLegacySubscriptions } from "../../lib/legacy-storage.mjs";
+import { parseLegacySubscriptions } from "../../lib/legacy-storage";
 
 type View = "overview" | "subscriptions" | "guardian" | "savings" | "renewals" | "entitlements" | "privacy";
 
