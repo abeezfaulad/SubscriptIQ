@@ -334,7 +334,7 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
                         <div className="si-category-list">
                           {categoryCounts.slice(0, 6).map(([category, count], index) => {
                             const totalMinor = sumMonthlyEquivalentMinorUnits(activeItems.filter((item) => item.category === category));
-                            const percent = monthlyTotalMinor > BigInt(0) ? Number((totalMinor * 1000BigInt(0)) / monthlyTotalMinor) / 100 : 0;
+                            const percent = monthlyTotalMinor > BigInt(0) ? Number((totalMinor * BigInt(10000)) / monthlyTotalMinor) / 100 : 0;
                             return <div className="si-category-row" key={category}><div className="si-category-top"><span><i className={`si-category-dot dot-${index % 5}`} />{category}<small>{count} service{count === 1 ? "" : "s"}</small></span><strong>{formatInrMinorUnits(totalMinor)}</strong></div><div className="si-progress-track"><span className={`si-progress-fill fill-${index % 5}`} style={{ width: `${percent}%` }} /></div></div>;
                           })}
                         </div>
