@@ -17,11 +17,11 @@ Last repository review: 13 December 2026.
 
 - Default branch: `main`, HEAD `4cd451402cc6189dbcdc83d7f0e8ac052ab93730`.
 - Active feature branch: `feat/full-stack-subscription-workspace`, HEAD `2b31ccf75bdca3cfed0dcd0bdabd2bbdd393586c`; PR #1 is open and draft.
-- A separate follow-up branch is being prepared for PR review; it must not be treated as merged or production.
-- GitHub Actions run #42 on the feature branch completed successfully: route type generation, TypeScript, ESLint, production build, and dependency audit.
+- Follow-up PR #2 is open and draft against the feature branch; it is not merged or production.
+- GitHub Actions run #42 on the feature branch completed successfully. Follow-up run #45 passed 5/5 regression tests, route type generation, TypeScript, ESLint, production build, and dependency audit (0 vulnerabilities) on code commit 6846a342997d57e1fa31ef3cf1e99c20bbbd4c2b.
 - Vercel reported a successful deployment status for the feature branch commit. A READY preview is not production promotion and does not prove authenticated browser journeys.
 - The preview is protected by Vercel SSO; visual/authenticated browser E2E has not been independently completed in this review.
-- No open standalone issues were returned by the repository issue search; PR #1 is the only open pull request observed.
+- No standalone open issues were returned by repository issue search; PR #1 and PR #2 are the two open draft pull requests.
 
 ## Remaining limitations and release gates
 
