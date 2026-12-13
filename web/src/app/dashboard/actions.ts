@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "../../lib/supabase/server";
 import type { Subscription, SubscriptionInput } from "../../lib/subscriptions";
 import { toSubscription } from "../../lib/subscriptions";
+import { validateCurrencyAmount } from "../../lib/financial.mjs";
 import { createLegacyImportIds } from "../../lib/legacy-import-ids.mjs";
 
 const columns = "id,name,category,amount,billing_cycle,next_renewal_at,last_used_at,status";
@@ -18,7 +19,8 @@ function validate(input: SubscriptionInput): string | null {
   if (!input || typeof input !== "object") return "Invalid subscription data.";
   if (typeof input.name !== "string" || !input.name.trim() || input.name.trim().length > 80) return "Enter a service name between 1 and 80 characters.";
   if (typeof input.category !== "string" || !input.category.trim() || input.category.trim().length > 60) return "Enter a valid category.";
-  if (typeof input.amount !== "number" || !Number.isFinite(input.amount) || input.amount <= 0 || input.amount > 1_000_000_000) return "Enter a valid positive amount.";
+  const amountError = validateCurrencyAmount(input.amount);
+  if (amountError) return amountError;
   if (input.cycle !== "Monthly" && input.cycle !== "Yearly") return "Choose a supported billing cycle.";
   if (typeof input.nextRenewal !== "string" || !validDate(input.nextRenewal)) return "Enter a valid next renewal date.";
   if (typeof input.lastUsed !== "string" || (input.lastUsed !== "" && !validDate(input.lastUsed))) return "Enter a valid last-used date.";
