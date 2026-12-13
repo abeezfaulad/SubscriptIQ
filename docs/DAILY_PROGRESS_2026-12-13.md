@@ -5,7 +5,7 @@
 - Existing full-stack feature branch HEAD: 2b31ccf75bdca3cfed0dcd0bdabd2bbdd393586c.
 - Existing PR #1 remains open and draft: https://github.com/abeezfaulad/SubscriptIQ/pull/1.
 - New follow-up branch fix/legacy-import-storage-resilience-2026-12-13 is based on the feature branch, not main.
-- No standalone open issues were returned by the repository issue search.
+- No standalone open issues were returned by the repository issue search; PR #1 and PR #2 are the two open draft pull requests.
 - Feature-branch workflow run #42 (48932165728) passed route type generation, TypeScript, ESLint, production build, and npm audit.
 - Vercel reported a successful deployment status for feature HEAD. This is not authenticated browser E2E or production promotion.
 
@@ -42,3 +42,4 @@
 5. Resolve or explicitly accept Vercel's HTTP 402 limitation for OWASP Core Ruleset enforcement; CRS actions remain log-only.
 6. Review the Vercel unrs-resolver@1.12.2 install-script approval warning.
 7. Obtain independent human review before merging either PR. Do not promote based only on a passing build or Preview status.
+
