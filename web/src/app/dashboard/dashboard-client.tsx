@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { logout } from "../login/actions";
 import { createSubscription, deleteSubscription, updateSubscription, importLegacySubscriptions } from "./actions";
 import type { Subscription, SubscriptionInput, SubscriptionStatus, BillingCycle } from "../../lib/subscriptions";
+import { annualizedSpendMinorUnits, formatInrMinorUnits, monthlyEquivalentMinorUnits, sumMonthlyEquivalentMinorUnits } from "../../lib/financial.mjs";
 import { parseLegacySubscriptions } from "../../lib/legacy-storage.mjs";
 
 type View = "overview" | "subscriptions" | "guardian" | "savings" | "renewals" | "entitlements" | "privacy";
@@ -18,12 +19,12 @@ function money(value: number) {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(value);
 }
 
 function monthlyCost(item: Subscription) {
-  return item.cycle === "Yearly" ? item.amount / 12 : item.amount;
+  return monthlyEquivalentMinorUnits(item.amount, item.cycle);
 }
 
 function formatDate(value: string) {
@@ -86,11 +87,14 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
     () => items.filter((item) => item.status !== "Cancelled"),
     [items]
   );
-  const monthlyTotal = useMemo(
-    () => activeItems.reduce((sum, item) => sum + monthlyCost(item), 0),
+  const monthlyTotalMinor = useMemo(
+    () => sumMonthlyEquivalentMinorUnits(activeItems),
     [activeItems]
   );
-  const annualTotal = monthlyTotal * 12;
+  const annualTotalMinor = useMemo(
+    () => annualizedSpendMinorUnits(activeItems),
+    [activeItems]
+  );
   const upcoming = useMemo(
     () => activeItems
       .filter((item) => daysFromToday(item.nextRenewal) >= 0 && daysFromToday(item.nextRenewal) <= 30)
@@ -107,9 +111,9 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
     return [...counts.entries()].sort((a, b) => b[1] - a[1]);
   }, [activeItems]);
   const overlaps = categoryCounts.filter(([, count]) => count > 1);
-  const savingsMonthly = items
-    .filter((item) => selectedSavings.includes(item.id) && item.status !== "Cancelled")
-    .reduce((sum, item) => sum + monthlyCost(item), 0);
+  const savingsMonthlyMinor = sumMonthlyEquivalentMinorUnits(
+    items.filter((item) => selectedSavings.includes(item.id) && item.status !== "Cancelled")
+  );
   const filteredItems = items.filter((item) => {
     const matchesSearch = `${item.name} ${item.category}`.toLowerCase().includes(search.toLowerCase());
     const matchesStatus = statusFilter === "All" || item.status === statusFilter;
@@ -317,7 +321,7 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
               {view === "overview" && (
                 <>
                   <section className="si-metric-grid">
-                    <MetricCard label="Monthly recurring spend" value={money(monthlyTotal)} note={`${money(annualTotal)} estimated yearly`} symbol="₹" tone="blue" />
+                    <MetricCard label="Monthly recurring spend" value={formatInrMinorUnits(monthlyTotalMinor)} note={`${formatInrMinorUnits(annualTotalMinor)} estimated yearly`} symbol="₹" tone="blue" />
                     <MetricCard label="Active subscriptions" value={String(activeItems.length)} note={`${items.filter((item) => item.status === "Trial").length} trial subscriptions`} symbol="▤" tone="violet" />
                     <MetricCard label="Potential spending leaks" value={String(leaks.length)} note="Unused for 60+ days" symbol="◈" tone="amber" />
                     <MetricCard label="Renewals in 30 days" value={String(upcoming.length)} note={upcoming.length ? `Next: ${upcoming[0].name}` : "Nothing due soon"} symbol="◷" tone="green" />
@@ -329,13 +333,13 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
                       {categoryCounts.length === 0 ? <EmptyState title="No spending to analyse" body="Add a subscription to see your category breakdown." /> : (
                         <div className="si-category-list">
                           {categoryCounts.slice(0, 6).map(([category, count], index) => {
-                            const total = activeItems.filter((item) => item.category === category).reduce((sum, item) => sum + monthlyCost(item), 0);
-                            const percent = monthlyTotal > 0 ? (total / monthlyTotal) * 100 : 0;
-                            return <div className="si-category-row" key={category}><div className="si-category-top"><span><i className={`si-category-dot dot-${index % 5}`} />{category}<small>{count} service{count === 1 ? "" : "s"}</small></span><strong>{money(total)}</strong></div><div className="si-progress-track"><span className={`si-progress-fill fill-${index % 5}`} style={{ width: `${percent}%` }} /></div></div>;
+                            const totalMinor = sumMonthlyEquivalentMinorUnits(activeItems.filter((item) => item.category === category));
+                            const percent = monthlyTotalMinor > 0n ? Number((totalMinor * 10000n) / monthlyTotalMinor) / 100 : 0;
+                            return <div className="si-category-row" key={category}><div className="si-category-top"><span><i className={`si-category-dot dot-${index % 5}`} />{category}<small>{count} service{count === 1 ? "" : "s"}</small></span><strong>{formatInrMinorUnits(totalMinor)}</strong></div><div className="si-progress-track"><span className={`si-progress-fill fill-${index % 5}`} style={{ width: `${percent}%` }} /></div></div>;
                           })}
                         </div>
                       )}
-                      <div className="si-panel-footer"><span>Estimated monthly total</span><strong>{money(monthlyTotal)}</strong></div>
+                      <div className="si-panel-footer"><span>Estimated monthly total</span><strong>{formatInrMinorUnits(monthlyTotalMinor)}</strong></div>
                     </div>
 
                     <div className="si-panel si-renewal-panel">
@@ -372,11 +376,11 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
               {view === "guardian" && (
                 <div className="si-stack">
                   <section className="si-panel"><div className="si-panel-heading"><div><h2>Leak Finder</h2><p>Services with no recorded activity for 60 days or more</p></div><span className="si-panel-tag">ACTIVITY SIGNAL</span></div>
-                    {leaks.length === 0 ? <EmptyState title="No potential leaks found" body="When a subscription has no recent usage recorded, it will appear here." /> : <div className="si-guardian-list">{leaks.map((item) => <div className="si-guardian-row" key={item.id}><span className="si-service-icon">{item.name.slice(0, 1)}</span><div className="si-guardian-copy"><strong>{item.name}</strong><small>{item.category} · Last used {daysSince(item.lastUsed)} days ago</small></div><div className="si-guardian-cost"><strong>{money(monthlyCost(item))}/mo</strong><small>monthly equivalent</small></div><button className="si-secondary-button" onClick={() => updateItem(item.id, { lastUsed: dateInDays(0) })}>Mark as used</button></div>)}</div>}
+                    {leaks.length === 0 ? <EmptyState title="No potential leaks found" body="When a subscription has no recent usage recorded, it will appear here." /> : <div className="si-guardian-list">{leaks.map((item) => <div className="si-guardian-row" key={item.id}><span className="si-service-icon">{item.name.slice(0, 1)}</span><div className="si-guardian-copy"><strong>{item.name}</strong><small>{item.category} · Last used {daysSince(item.lastUsed)} days ago</small></div><div className="si-guardian-cost"><strong>{formatInrMinorUnits(monthlyCost(item))}/mo</strong><small>monthly equivalent</small></div><button className="si-secondary-button" onClick={() => updateItem(item.id, { lastUsed: dateInDays(0) })}>Mark as used</button></div>)}</div>}
                     <p className="si-footnote">An inactivity signal is not proof that a service is unnecessary. Review your actual usage and renewal terms before cancelling.</p>
                   </section>
                   <section className="si-panel"><div className="si-panel-heading"><div><h2>Overlap Detector</h2><p>Multiple services recorded in the same category</p></div><span className="si-panel-tag">CATEGORY MATCH</span></div>
-                    {overlaps.length === 0 ? <EmptyState title="No overlaps detected" body="Add services with similar categories to compare them here." /> : <div className="si-overlap-grid">{overlaps.map(([category]) => <div className="si-overlap-card" key={category}><span className="si-overlap-category">{category}</span><strong>{activeItems.filter((item) => item.category === category).length} services</strong><div>{activeItems.filter((item) => item.category === category).map((item) => <span className="si-overlap-chip" key={item.id}>{item.name} · {money(monthlyCost(item))}/mo</span>)}</div></div>)}</div>}
+                    {overlaps.length === 0 ? <EmptyState title="No overlaps detected" body="Add services with similar categories to compare them here." /> : <div className="si-overlap-grid">{overlaps.map(([category]) => <div className="si-overlap-card" key={category}><span className="si-overlap-category">{category}</span><strong>{activeItems.filter((item) => item.category === category).length} services</strong><div>{activeItems.filter((item) => item.category === category).map((item) => <span className="si-overlap-chip" key={item.id}>{item.name} · {formatInrMinorUnits(monthlyCost(item))}/mo</span>)}</div></div>)}</div>}
                     <p className="si-footnote">Category matches are prompts for review, not proof that services have identical features.</p>
                   </section>
                 </div>
@@ -384,9 +388,9 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
 
               {view === "savings" && (
                 <div className="si-stack">
-                  <section className="si-savings-hero"><div><span className="si-eyebrow">WHAT-IF PLANNER</span><h2>Model a lighter subscription stack.</h2><p>Select services to include in a hypothetical cancellation scenario. Nothing is cancelled automatically.</p></div><div className="si-savings-total"><small>SCENARIO SAVINGS</small><strong>{money(savingsMonthly)}</strong><span>per month · {money(savingsMonthly * 12)} per year</span></div></section>
+                  <section className="si-savings-hero"><div><span className="si-eyebrow">WHAT-IF PLANNER</span><h2>Model a lighter subscription stack.</h2><p>Select services to include in a hypothetical cancellation scenario. Nothing is cancelled automatically.</p></div><div className="si-savings-total"><small>SCENARIO SAVINGS</small><strong>{formatInrMinorUnits(savingsMonthlyMinor)}</strong><span>per month · {formatInrMinorUnits(savingsMonthlyMinor * 12n)} per year</span></div></section>
                   <section className="si-panel"><div className="si-panel-heading"><div><h2>Choose subscriptions to review</h2><p>Select the services you are considering removing</p></div><button className="si-text-button" onClick={() => setSelectedSavings([])}>Clear selection</button></div>
-                    {activeItems.length === 0 ? <EmptyState title="Nothing to simulate yet" body="Add a subscription to start a savings scenario." /> : <div className="si-scenario-list">{activeItems.map((item) => <label className={`si-scenario-row ${selectedSavings.includes(item.id) ? "selected" : ""}`} key={item.id}><input type="checkbox" checked={selectedSavings.includes(item.id)} onChange={(event) => setSelectedSavings((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} /><span className="si-service-icon">{item.name.slice(0, 1)}</span><span className="si-scenario-copy"><strong>{item.name}</strong><small>{item.category} · {item.cycle}</small></span><strong>{money(monthlyCost(item))}/mo</strong></label>)}</div>}
+                    {activeItems.length === 0 ? <EmptyState title="Nothing to simulate yet" body="Add a subscription to start a savings scenario." /> : <div className="si-scenario-list">{activeItems.map((item) => <label className={`si-scenario-row ${selectedSavings.includes(item.id) ? "selected" : ""}`} key={item.id}><input type="checkbox" checked={selectedSavings.includes(item.id)} onChange={(event) => setSelectedSavings((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} /><span className="si-service-icon">{item.name.slice(0, 1)}</span><span className="si-scenario-copy"><strong>{item.name}</strong><small>{item.category} · {item.cycle}</small></span><strong>{formatInrMinorUnits(monthlyCost(item))}/mo</strong></label>)}</div>}
                   </section>
                 </div>
               )}
