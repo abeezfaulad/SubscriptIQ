@@ -8,7 +8,8 @@
 - Follow-up branches observed: `chore/refresh-github-actions-node24-2026-12-13`, `feat/financial-precision-2026-12-13`, `fix/date-only-renewal-calculations-2026-12-13`, `fix/legacy-import-storage-resilience-2026-12-13`, `test/renewal-timezone-matrix-2026-12-13`.
 - Open PRs: #1 (full-stack workspace), #5 (Node 24 GitHub Actions runtime refresh), and #6 (timezone matrix regression). No standalone open issues were returned.
 - Latest inspected Actions run: #59, run ID `49103436480`, PR #6, head `55bd49a0342725ef1cdddc766ff7884f1a9f0e3d`; conclusion SUCCESS.
-- Run #59 job steps all completed: dependency install, regression tests, Next route type generation, TypeScript, ESLint, production build, and moderate npm audit. Log explicitly reports 0 vulnerabilities.
+- Run #59 job steps all completed: dependency install, regression tests (22 passed, 0 failed), Next route type generation, TypeScript, ESLint, production build, and moderate npm audit. Log explicitly reports 0 vulnerabilities.
+- CI is green but not warning-free: ESLint reported one existing `no-unused-vars` warning for `SubscriptionInput` in `web/src/lib/subscriptions.ts`; the workflow does not treat warnings as errors. Node also emitted `punycode` and legacy `url.parse()` deprecation warnings, plus the GitHub Actions Node 20 runtime deprecation warning. Treat these as cleanup items, not test failures.
 - Run #59 still emitted a Node.js 20 deprecation warning for the older pinned actions on the base feature branch. PR #5 proposes Node 24-compatible action versions and has its own passing run #56; it is not merged into the feature branch at this checkpoint.
 - PR #6 is a test/documentation follow-up based on the feature branch. Its current head contains the timezone matrix and handoff docs, not a merge into main.
 
