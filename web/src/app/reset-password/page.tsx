@@ -10,11 +10,8 @@ type PageProps = {
   }>;
 };
 
-export default async function ResetPasswordPage({
-  searchParams,
-}: PageProps) {
+export default async function ResetPasswordPage({ searchParams }: PageProps) {
   const supabase = await createClient();
-
   const { data, error } = await supabase.auth.getUser();
 
   if (error || !data.user) {
@@ -22,54 +19,34 @@ export default async function ResetPasswordPage({
   }
 
   const params = await searchParams;
-
-  let message = "";
-
-  switch (params.error) {
-    case "weak-password":
-      message = "Password must contain at least 8 characters.";
-      break;
-    case "password-mismatch":
-      message = "The passwords do not match.";
-      break;
-    case "update-failed":
-      message = "Password update failed. Please try again.";
-      break;
-  }
+  const messages: Record<string, string> = {
+    "weak-password": "Password must contain at least 8 characters.",
+    "password-mismatch": "The passwords do not match.",
+    "update-failed": "Password update failed. Please try again.",
+  };
+  const message = params.error ? messages[params.error] ?? "Something went wrong. Please try again." : "";
 
   return (
-    <main style={{ maxWidth: 420, margin: "80px auto", padding: 24 }}>
-      <h1>Create a new password</h1>
-
-      <p>Choose a new password for your SubscriptIQ account.</p>
-
-      {message && <p aria-live="polite">{message}</p>}
-
-      <form action={updatePassword}>
-        <label htmlFor="password">New password</label>
-
-        <input
-          id="password"
-          name="password"
-          type="password"
-          minLength={8}
-          required
-          autoComplete="new-password"
-        />
-
-        <label htmlFor="confirmPassword">Confirm new password</label>
-
-        <input
-          id="confirmPassword"
-          name="confirmPassword"
-          type="password"
-          minLength={8}
-          required
-          autoComplete="new-password"
-        />
-
-        <button type="submit">Update Password</button>
-      </form>
+    <main className="auth-page">
+      <section className="auth-card">
+        <header className="auth-header">
+          <div className="auth-logo" aria-hidden="true">S</div>
+          <h1>SubscriptIQ</h1>
+          <p>Account security</p>
+        </header>
+        <div className="auth-content">
+          <h2>Create a new password</h2>
+          <p>Choose a new password for your SubscriptIQ account.</p>
+          {message && <p className="auth-message error" role="alert">{message}</p>}
+          <form className="auth-form" action={updatePassword}>
+            <label htmlFor="password">New password</label>
+            <input id="password" name="password" type="password" minLength={8} required autoComplete="new-password" />
+            <label htmlFor="confirmPassword">Confirm new password</label>
+            <input id="confirmPassword" name="confirmPassword" type="password" minLength={8} required autoComplete="new-password" />
+            <button className="auth-button primary" type="submit">Update password</button>
+          </form>
+        </div>
+      </section>
     </main>
   );
 }
