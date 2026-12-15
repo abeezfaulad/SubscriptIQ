@@ -7,6 +7,7 @@
 - [x] Pass route type generation, TypeScript, ESLint, production build, and moderate-level npm audit on the feature branch.
 - [x] Add standard browser security headers and pin GitHub Actions to immutable action SHAs.
 - [ ] Obtain independent human review and confirm the final PR head remains green.
+- [ ] Reconcile open follow-up PRs #5–#7 into the integration line deliberately; do not assume PRs targeting the feature branch are included in PR #1.
 
 ## Phase 1 — Personal subscription workspace
 
@@ -18,6 +19,7 @@
 - [x] Add parser regression coverage and preserve local data when browser storage is unavailable.
 - [x] Make legacy-import retries idempotent with stable account-scoped row IDs and conflict-safe inserts.
 - [ ] Complete real-browser CRUD and session-isolation tests using two independent accounts.
+- [ ] Verify signup, email confirmation, login, refresh, logout, password recovery, and expired links in a real browser.
 - [ ] Verify accessibility and responsive behavior across phone, tablet, and desktop.
 
 ## Phase 2 — Authentication and operational security
