@@ -1,6 +1,6 @@
 # Known Limitations and Verification Status
 
-Last repository review: 13 December 2026.
+Last repository review: 15 December 2026.
 
 ## Implemented on the feature branch
 
@@ -13,15 +13,15 @@ Last repository review: 13 December 2026.
 - Legacy import excludes demo rows, validates records, caps the batch, and removes the browser copy only after successful database persistence. Stable account-scoped deterministic IDs and `ON CONFLICT DO NOTHING` make retries of the same legacy record payload idempotent, including ambiguous network outcomes and blocked local-storage cleanup. Existing records created through the normal Add flow are not automatically deduplicated against legacy imports.
 - The feature branch contains security headers and dependency updates. Its latest recorded CI audit reported zero vulnerabilities.
 
-## Verified repository and CI state (13 December 2026)
+## Verified repository and CI state (15 December 2026)
 
 - Default branch: `main`, HEAD `4cd451402cc6189dbcdc83d7f0e8ac052ab93730`.
-- Active feature branch: `feat/full-stack-subscription-workspace`, HEAD `2b31ccf75bdca3cfed0dcd0bdabd2bbdd393586c`; PR #1 is open and draft.
-- Follow-up PR #2 is open and draft against the feature branch; it is not merged or production.
-- GitHub Actions run #42 on the feature branch completed successfully. Follow-up run #45 passed 5/5 regression tests, route type generation, TypeScript, ESLint, production build, and dependency audit (0 vulnerabilities) on code commit 6846a342997d57e1fa31ef3cf1e99c20bbbd4c2b.
+- Primary integration branch: `feat/full-stack-subscription-workspace`, HEAD `e8618c8c4eebcaa3ad9f93fd3e3b94986d0efe3a`; PR #1 is open and draft, targeting `main`.
+- Open follow-up PRs: #5 (Node 24 Actions runtime), #6 (timezone-matrix regression), and #7 (editorial dashboard/account UI). All target the feature branch. PRs #2–#4 are closed.
+- PR #6 reports Actions run #58 passed on code commit `48de55b24440a5612eb5539237c2e7540df9909c` (22 regression tests, route type generation, TypeScript, ESLint, production build, and npm audit with 0 vulnerabilities). PR #7 reports run #65 passed on `4063e0466d373cd95bf2f08d94f35d08a48ca2e6`, including regression tests, route type generation, TypeScript, ESLint, production build, and dependency audit.
 - Vercel reported a successful deployment status for the feature branch commit. A READY preview is not production promotion and does not prove authenticated browser journeys.
-- The preview is protected by Vercel SSO; visual/authenticated browser E2E has not been independently completed in this review.
-- No standalone open issues were returned by repository issue search; PR #1 and PR #2 are the two open draft pull requests.
+- PR #7 reported an earlier dashboard/sign-in Preview READY, while the final full-account-screen Preview was QUEUED at last report. Preview access is protected by Vercel SSO. This review did not independently run tests or verify authenticated browser behavior.
+- Repository metadata reports four open issues; the issue listing includes PRs, so a standalone issue count was not established.
 
 ## Remaining limitations and release gates
 
