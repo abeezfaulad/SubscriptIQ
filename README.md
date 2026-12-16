@@ -32,11 +32,10 @@ Use the committed lockfile for a reproducible install:
 ```bash
 cd web
 npm ci
-Create `.env.local` in the `web/` directory with the variables listed below; keep it out of version control.
 npm run dev
 ```
 
-Required local variables:
+Before starting the app, create `web/.env.local` with the required local variables below and keep it out of version control:
 
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
