@@ -1,6 +1,17 @@
 # Known Limitations and Verification Status
 
-Last repository review: 16 December 2026.
+Last repository review: 17 December 2026.
+
+## Fresh 17 December audit
+
+- `main` HEAD: `4cd451402cc6189dbcdc83d7f0e8ac052ab93730`; integration HEAD: `e8618c8c4eebcaa3ad9f93fd3e3b94986d0efe3a`.
+- Nine branches were returned. Open PRs: #1, #5, #6, #7, and #8. Standalone open-issue search returned zero.
+- Latest Actions run #65 succeeded on 14 December for PR #7 commit `4063e0466d373cd95bf2f08d94f35d08a48ca2e6`: 21 tests, 0 failed, 0 skipped; route type generation, TypeScript, production build, and npm audit passed (0 vulnerabilities). ESLint exited 0 with one unused-import warning; logs emitted Node 20 action-runtime deprecation warnings. This is not CI evidence for the current integration HEAD.
+- Integration workflow still pins checkout v4.2.2 and setup-node v4.4.0. PR #5 contains Node 24 action pins but remains separate.
+- PR #8's Vercel bot comment reports its docs Preview READY at `https://subscriptiq-git-chore-daily-engineering-c82312-abeezfaulad-5356.vercel.app`, updated 16 December 2026 02:55 UTC. This is not evidence for the application integration branch or production.
+- GitHub reports branch protection disabled on `main` and the integration branch.
+
+
 
 ## Implemented on the feature branch
 
