@@ -10,8 +10,8 @@
 ## Install and run locally
 
 ```bash
-cd /home/abeez/Desktop/subscriptiq/web
-npm install
+cd web
+npm ci
 npm run dev
 ```
 
@@ -20,7 +20,7 @@ Open <http://localhost:3000>.
 ## Build verification
 
 ```bash
-cd /home/abeez/Desktop/subscriptiq/web
+cd web
 npx next typegen
 npx tsc --noEmit
 npm run build
@@ -41,6 +41,18 @@ git push
 ```
 
 Review `git status` before staging. Do not stage `.env.local`, `.env`, credentials, build output, or `node_modules`.
+
+## Supabase schema setup
+
+Before using the persistent dashboard against a test project:
+
+1. Create or select a dedicated Supabase project.
+2. Configure the local `web/.env.local` values listed above, using the project's URL and publishable key.
+3. Review and apply `supabase/migrations/202612120001_create_personal_subscriptions.sql` through the Supabase SQL Editor or the repository's configured migration workflow.
+4. Verify the `public.subscriptions` table and all four authenticated owner-scoped RLS policies.
+5. Test with two separate accounts before using real personal data.
+
+Do not apply this migration to production as part of an unreviewed feature branch. This repository does not automatically apply the SQL migration.
 
 ## Vercel deployment
 

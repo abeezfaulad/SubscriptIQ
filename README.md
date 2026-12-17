@@ -4,7 +4,7 @@
 
 SubscriptIQ helps people understand recurring subscriptions, identify potentially wasted spending, compare overlapping services, plan renewals, and estimate savings. Its business-facing direction adds subscription plans and feature entitlements for SaaS providers.
 
-> **Project status:** The current dashboard is an MVP frontend. Subscription records and dashboard interactions currently use browser-local storage. Supabase authentication is being integrated, but subscription cloud persistence, organization workspaces, billing integrations, and production entitlement enforcement must be implemented and verified separately.
+> **Project status (13 December 2026):** The personal workspace is implemented on the feature branch with authenticated subscription CRUD, owner-scoped RLS, legacy browser import/export, and dependency hardening. The connected SubscriptIQ Supabase project is active; live inspection confirmed the three recorded migrations and RLS enabled on all eight public tables. The latest import follow-up adds account-scoped deterministic IDs so retrying the same legacy payload does not create duplicate rows, plus regression tests in GitHub Actions. Run #48 passed tests, route type generation, TypeScript, ESLint, production build, and `npm audit --audit-level=moderate` (0 vulnerabilities). Authenticated browser journeys and independent review remain release gates. Supabase leaked-password protection is currently disabled; Vercel's OWASP Core Ruleset remains plan-limited. Organization billing, production B2B entitlements, and provider-side integrations remain future work.
 
 ## Product areas
 
@@ -22,7 +22,7 @@ SubscriptIQ helps people understand recurring subscriptions, identify potentiall
 - React and TypeScript
 - Tailwind CSS and project-specific CSS
 - Supabase Auth using `@supabase/ssr` and `@supabase/supabase-js`
-- Supabase PostgreSQL and Row Level Security (planned for persistent subscription data)
+- Supabase PostgreSQL and Row Level Security for personal subscription records (implemented on the feature branch; release gates remain)
 - Vercel deployment
 
 ## Local development
@@ -56,6 +56,7 @@ git diff --check
 - [Dashboard UI and navigation](docs/DASHBOARD_UI.md)
 - [Development and deployment](docs/DEVELOPMENT.md)
 - [Data model and security](docs/DATA_MODEL_AND_SECURITY.md)
+- [Persistent workspace setup](docs/PERSISTENT_WORKSPACE.md)
 - [Known limitations](docs/KNOWN_LIMITATIONS.md)
 - [Roadmap](docs/ROADMAP.md)
 

@@ -19,7 +19,7 @@ export default async function ForgotPasswordPage({
     <main style={{ maxWidth: 420, margin: "80px auto", padding: 24 }}>
       <h1>Forgot your password?</h1>
 
-      <p>Enter your email address and we'll send you a reset link.</p>
+      <p>Enter your email address and we&apos;ll send you a reset link.</p>
 
       {params.sent === "1" && (
         <p aria-live="polite">
