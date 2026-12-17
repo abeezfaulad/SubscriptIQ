@@ -1,5 +1,7 @@
 # SubscriptIQ Roadmap
 
+Last repository audit: 17 December 2026.
+
 ## Phase 0 — Integration and release hardening
 
 - [x] Upgrade Next.js and matching `eslint-config-next` to 16.5.1.
