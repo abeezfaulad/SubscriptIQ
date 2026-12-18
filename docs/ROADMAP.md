@@ -62,3 +62,8 @@ Last updated: 18 December 2026.
 ## Release criteria
 
 Do not call a release production-ready until the final combined PR has independent review, branch protection and required checks are active, automated checks pass without known vulnerabilities, authenticated browser journeys and RLS boundaries are tested, Auth security settings are addressed, secrets are protected, and the production deployment is explicitly verified.
+
+
+## Accessibility follow-up
+- [x] Native subscription editor modal with browser-managed modal focus behavior and regression coverage.
+- [ ] Human review of keyboard navigation, focus restoration, screen-reader announcements, and mobile behavior.
