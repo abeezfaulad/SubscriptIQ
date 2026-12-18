@@ -23,9 +23,9 @@ Last live repository and CI review: 18 December 2026.
 - PR #9 is the current security-remediation PR, targeting the application integration branch. Its head is `5049243eb2c661c36554fd7ee77c560db8fa8b34`.
 - PR #9's GitHub Actions run #67 (run ID `50238044682`) completed successfully: clean `npm ci`, 21/21 regression tests, Next.js route type generation, TypeScript, ESLint without the previously reported unused-import warning, production build, and `npm audit --audit-level=moderate` with 0 vulnerabilities.
 - npm still emits an upstream deprecation notice for the installed ESLint 9.39.5 package; it did not fail lint or CI and should be reviewed as a separate maintenance update.
-- The Vercel Preview for PR #9 head was still BUILDING at the last status check. The preceding commit's Preview was READY. No authenticated browser E2E is claimed.
+- The Vercel Preview for application-fix commit `5049243eb2c661c36554fd7ee77c560db8fa8b34` is READY at `https://subscriptiq-9tsbtn4ln-abeezfaulad-5356.vercel.app`. Later documentation-only commits triggered additional Preview builds; the application-fix Preview remains READY. No authenticated browser E2E is claimed.
 - Current Vercel production deployment is attached to `main` commit `4cd451402cc6189dbcdc83d7f0e8ac052ab93730`, not the current feature branch. Do not describe the new security fix as production deployed.
-- Repository metadata reports five open PRs (#1, #5, #6, #7, #8, plus the newly opened #9 after this review) and no standalone open issues at the time of search.
+- Repository metadata initially returned five open PRs (#1, #5, #6, #7, #8); PR #9 was then opened, bringing the current total to six. No standalone open issues were returned.
 
 ## Remaining release gates
 
