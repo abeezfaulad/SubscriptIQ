@@ -1,6 +1,6 @@
 "use client";
 import "./dashboard.css";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { logout } from "../login/actions";
 import { createSubscription, deleteSubscription, updateSubscription, importLegacySubscriptions } from "./actions";
 import type { Subscription, SubscriptionStatus, BillingCycle } from "../../lib/subscriptions";
@@ -69,6 +69,17 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [showAdd, setShowAdd] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (!showAdd) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    return () => {
+      if (dialog.open) dialog.close();
+    };
+  }, [showAdd]);
   const [editingItem, setEditingItem] = useState<Subscription | null>(null);
   const [isImporting, setIsImporting] = useState(false);
   const [selectedSavings, setSelectedSavings] = useState<string[]>([]);
@@ -407,7 +418,7 @@ export default function DashboardClient({ email, initialSubscriptions, storageRe
         </div>
       </main>
 
-      {showAdd && <div className="si-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowAdd(false); }}><section className="si-modal" role="dialog" aria-modal="true" aria-labelledby="si-add-title"><div className="si-modal-heading"><div><span className="si-eyebrow">WORKSPACE</span><h2 id="si-add-title">{editingItem ? "Edit subscription" : "Add a subscription"}</h2><p>{editingItem ? "Update the details for this recurring service." : "Track a recurring service and its next renewal."}</p></div><button className="si-modal-close" onClick={() => setShowAdd(false)} aria-label="Close">×</button></div><form onSubmit={addSubscription} className="si-form"><label>Service name<input name="name" defaultValue={editingItem?.name ?? ""} placeholder="e.g. Streaming service" required maxLength={80} /></label><div className="si-form-row"><label>Category<input name="category" defaultValue={editingItem?.category ?? "Entertainment"} placeholder="e.g. Entertainment" required maxLength={60} /></label><label>Price (₹)<input name="amount" type="number" min="0.01" max="1000000000" step="0.01" defaultValue={editingItem?.amount ?? ""} placeholder="499" required /></label></div><div className="si-form-row"><label>Billing cycle<select name="cycle" defaultValue={editingItem?.cycle ?? "Monthly"}><option>Monthly</option><option>Yearly</option></select></label><label>Next renewal<input name="nextRenewal" type="date" defaultValue={editingItem?.nextRenewal ?? dateInDays(30)} required /></label></div><div className="si-form-row"><label>Last used<input name="lastUsed" type="date" defaultValue={editingItem?.lastUsed ?? dateInDays(0)} /></label>{editingItem && <label>Status<select name="status" defaultValue={editingItem.status}><option>Active</option><option>Trial</option><option>Past due</option><option>Cancelled</option></select></label>}</div><div className="si-form-actions"><button type="button" className="si-secondary-button" onClick={() => { setShowAdd(false); setEditingItem(null); }}>Cancel</button><button type="submit" className="si-primary-button">{editingItem ? "Save changes" : "Save subscription"}</button></div></form></section></div>}
+      {showAdd && <dialog ref={dialogRef} className="si-modal" aria-labelledby="si-add-title" onCancel={(event) => { event.preventDefault(); setShowAdd(false); }} onClick={(event) => { if (event.target === event.currentTarget) setShowAdd(false); }}><div className="si-modal-heading"><div><span className="si-eyebrow">WORKSPACE</span><h2 id="si-add-title">{editingItem ? "Edit subscription" : "Add a subscription"}</h2><p>{editingItem ? "Update the details for this recurring service." : "Track a recurring service and its next renewal."}</p></div><button className="si-modal-close" onClick={() => setShowAdd(false)} aria-label="Close">×</button></div><form onSubmit={addSubscription} className="si-form"><label>Service name<input name="name" autoFocus defaultValue={editingItem?.name ?? ""} placeholder="e.g. Streaming service" required maxLength={80} /></label><div className="si-form-row"><label>Category<input name="category" defaultValue={editingItem?.category ?? "Entertainment"} placeholder="e.g. Entertainment" required maxLength={60} /></label><label>Price (₹)<input name="amount" type="number" min="0.01" max="1000000000" step="0.01" defaultValue={editingItem?.amount ?? ""} placeholder="499" required /></label></div><div className="si-form-row"><label>Billing cycle<select name="cycle" defaultValue={editingItem?.cycle ?? "Monthly"}><option>Monthly</option><option>Yearly</option></select></label><label>Next renewal<input name="nextRenewal" type="date" defaultValue={editingItem?.nextRenewal ?? dateInDays(30)} required /></label></div><div className="si-form-row"><label>Last used<input name="lastUsed" type="date" defaultValue={editingItem?.lastUsed ?? dateInDays(0)} /></label>{editingItem && <label>Status<select name="status" defaultValue={editingItem.status}><option>Active</option><option>Trial</option><option>Past due</option><option>Cancelled</option></select></label>}</div><div className="si-form-actions"><button type="button" className="si-secondary-button" onClick={() => { setShowAdd(false); setEditingItem(null); }}>Cancel</button><button type="submit" className="si-primary-button">{editingItem ? "Save changes" : "Save subscription"}</button></div></form></dialog>}
     </div>
   );
 }
