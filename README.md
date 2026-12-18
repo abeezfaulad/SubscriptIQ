@@ -4,7 +4,7 @@
 
 SubscriptIQ helps people understand recurring subscriptions, identify potentially wasted spending, compare overlapping services, plan renewals, and estimate savings. Its business-facing direction adds subscription plans and feature entitlements for SaaS providers.
 
-> **Project status (13 December 2026):** The personal workspace is implemented on the feature branch with authenticated subscription CRUD, owner-scoped RLS, legacy browser import/export, and dependency hardening. The connected SubscriptIQ Supabase project is active; live inspection confirmed the three recorded migrations and RLS enabled on all eight public tables. The latest import follow-up adds account-scoped deterministic IDs so retrying the same legacy payload does not create duplicate rows, plus regression tests in GitHub Actions. Run #48 passed tests, route type generation, TypeScript, ESLint, production build, and `npm audit --audit-level=moderate` (0 vulnerabilities). Authenticated browser journeys and independent review remain release gates. Supabase leaked-password protection is currently disabled; Vercel's OWASP Core Ruleset remains plan-limited. Organization billing, production B2B entitlements, and provider-side integrations remain future work.
+> **Project status (14 December 2026):** The personal workspace is implemented on the feature branch with authenticated subscription CRUD, owner-scoped RLS, legacy browser import/export, exact minor-unit financial calculations, and date-only renewal handling. Legacy import retries are account-scoped and idempotent. The timezone-matrix regression follow-up (Los Angeles, Kolkata, Kiritimati) passed GitHub Actions run #59, including tests, Next route type generation, TypeScript, ESLint, production build, and `npm audit --audit-level=moderate` (0 vulnerabilities). PR #1 remains draft against `main`; PR #5 and #6 are open follow-ups against the feature branch. Authenticated browser journeys, accessibility verification, and independent human review remain release gates. The latest repository review did not independently re-check live Supabase settings or the current Preview deployment. Organization billing, production B2B entitlements, and provider-side integrations remain future work.
 
 ## Product areas
 
@@ -41,9 +41,12 @@ Run these before committing:
 
 ```bash
 cd web
+npm test
 npx next typegen
 npx tsc --noEmit
+npm run lint
 npm run build
+npm audit --audit-level=moderate
 git diff --check
 ```
 

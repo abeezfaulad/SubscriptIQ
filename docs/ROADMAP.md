@@ -18,6 +18,7 @@
 - [x] Add parser regression coverage and preserve local data when browser storage is unavailable.
 - [x] Make legacy-import retries idempotent with stable account-scoped row IDs and conflict-safe inserts.
 - [ ] Complete real-browser CRUD and session-isolation tests using two independent accounts.
+- [x] Add isolated timezone-matrix regression coverage for date-only renewal helpers (Los Angeles, Kolkata, Kiritimati); PR #6 CI run #59 passed.
 - [ ] Verify accessibility and responsive behavior across phone, tablet, and desktop.
 
 ## Phase 2 — Authentication and operational security
