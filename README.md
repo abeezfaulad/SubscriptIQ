@@ -4,7 +4,7 @@
 
 SubscriptIQ helps people understand recurring subscriptions, identify potentially wasted spending, compare overlapping services, plan renewals, and estimate savings. Its business-facing direction adds subscription plans and feature entitlements for SaaS providers.
 
-> **Project status (13 December 2026):** The personal workspace is implemented on the feature branch with authenticated subscription CRUD, owner-scoped RLS, legacy browser import/export, and dependency hardening. The connected SubscriptIQ Supabase project is active; live inspection confirmed the three recorded migrations and RLS enabled on all eight public tables. The latest import follow-up adds account-scoped deterministic IDs so retrying the same legacy payload does not create duplicate rows, plus regression tests in GitHub Actions. Run #48 passed tests, route type generation, TypeScript, ESLint, production build, and `npm audit --audit-level=moderate` (0 vulnerabilities). Authenticated browser journeys and independent review remain release gates. Supabase leaked-password protection is currently disabled; Vercel's OWASP Core Ruleset remains plan-limited. Organization billing, production B2B entitlements, and provider-side integrations remain future work.
+> **Project status (18 December 2026):** The personal workspace implementation is on `feat/full-stack-subscription-workspace`; PR #1 remains open and draft against `main`. The current integration head is `ac0c02f00a3b1f4ca49abed24ebc204b5553bc45`. Its Node 24 Actions update was integrated, and GitHub Actions run #66 passed install, 21 regression tests, Next.js route type generation, TypeScript, ESLint, and production build. The run failed at dependency audit: `semver` 6.3.1 and 7.8.5 are affected by GHSA-rfgr-cjwv-66j6 (fixed in 6.3.2 and 7.8.6 respectively). Do not call this head green until the lockfile is regenerated and the audit passes. Authenticated browser journeys, two-account isolation, independent review, accessibility review, and operational security gates remain open. See [the 18 December handoff](docs/DAILY_PROGRESS_2026-12-18.md). Organization billing, production B2B entitlements, and provider-side integrations remain future work.
 
 ## Product areas
 
@@ -14,38 +14,47 @@ SubscriptIQ helps people understand recurring subscriptions, identify potentiall
 - **Savings Simulator:** models hypothetical savings when a user considers removing a subscription.
 - **Renewal Center:** shows upcoming renewal dates and estimated costs.
 - **Entitlements:** previews how plan tiers can map to product features and limits.
-- **Privacy & Data:** explains local data handling and provides data export controls where implemented.
+- **Privacy & Data:** explains data handling and provides export controls.
 
-## Technology direction
+## Technology
 
-- Next.js App Router
-- React and TypeScript
+- Next.js App Router, React, TypeScript
 - Tailwind CSS and project-specific CSS
 - Supabase Auth using `@supabase/ssr` and `@supabase/supabase-js`
-- Supabase PostgreSQL and Row Level Security for personal subscription records (implemented on the feature branch; release gates remain)
+- Supabase PostgreSQL and Row Level Security for personal subscription records (feature branch; release gates remain)
 - Vercel deployment
 
 ## Local development
 
+Create `web/.env.local` with `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `NEXT_PUBLIC_SITE_URL`. Keep it out of version control. Use only a publishable key in browser-visible configuration; never put a service-role key in a `NEXT_PUBLIC_*` variable.
+
 ```bash
 cd web
-npm install
+npm ci
 npm run dev
 ```
 
-Open <http://localhost:3000>.
+Open http://localhost:3000.
 
 ## Verification
 
-Run these before committing:
-
 ```bash
 cd web
+npm ci
+npm test
 npx next typegen
 npx tsc --noEmit
+npm run lint
 npm run build
+npm audit --audit-level=moderate
 git diff --check
 ```
+
+The commands above are the configured local checks. A successful build does not replace authenticated browser journeys, two-account authorization tests, or deployment verification. If audit fails, inspect the full npm audit path and update the lockfile to patched versions without force-upgrading unrelated dependencies.
+
+## Database setup and migrations
+
+Review [Persistent workspace setup](docs/PERSISTENT_WORKSPACE.md) and SQL files under `supabase/migrations/` before configuring a database. Apply migrations only to an explicitly selected development/test project after backup and schema review. Never apply them to production as part of routine setup or this handoff.
 
 ## Documentation
 
@@ -62,12 +71,10 @@ git diff --check
 
 ## Important terminology
 
-- **Subscription:** a service a person or organization pays for on a recurring basis.
-- **Renewal:** the next expected billing date.
-- **Potential leak:** a subscription that appears unused based on its last-used date; this is an alert for review, not proof that the subscription should be cancelled.
-- **Overlap:** two or more services in the same or similar categories; this is a comparison signal, not proof that one is redundant.
-- **Entitlement:** permission to use a feature, usually determined by an active plan, limits, and subscription state.
+- **Potential leak:** an inactivity signal for user review, not proof a subscription should be cancelled.
+- **Overlap:** a category match for comparison, not proof services are redundant.
+- **Entitlement:** permission to use a feature, normally determined by plan, limits, and subscription state.
 
-## Security note
+## Security
 
-Never commit `.env`, `.env.local`, API keys, SMTP passwords, Supabase secret/service-role keys, access tokens, or user credentials. Browser-exposed Supabase keys must be publishable keys, and database access must be restricted with correctly designed Row Level Security policies.
+Never commit environment files, API keys, SMTP passwords, Supabase secret/service-role keys, access tokens, or user credentials. Database access must be restricted by correctly designed Row Level Security policies.

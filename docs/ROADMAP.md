@@ -1,40 +1,49 @@
 # SubscriptIQ Roadmap
 
-## Phase 0 — Dependency and application release hardening
+Last repository audit: 18 December 2026.
 
-- [x] Upgrade Next.js and matching `eslint-config-next` to 16.5.1.
-- [x] Patch audited `cross-spawn` and `minimatch` dependencies without force upgrades.
-- [x] Pass route type generation, TypeScript, ESLint, production build, and moderate-level npm audit on the feature branch.
-- [x] Add standard browser security headers and pin GitHub Actions to immutable action SHAs.
-- [ ] Obtain independent human review and confirm the final PR head remains green.
+## Phase 0 — Integration and release hardening
+
+- [x] Upgrade Next.js and matching eslint-config-next to 16.5.1.
+- [x] Patch previously audited cross-spawn and minimatch dependencies.
+- [x] Add regression tests, route type generation, TypeScript, ESLint, production build, and moderate-level npm audit to CI.
+- [x] Integrate Node 24 GitHub Actions runtime pins on the application integration head.
+- [ ] Fix the newly discovered semver advisory in the lockfile: update resolved 6.x to at least 6.3.2 and 7.x to at least 7.8.6 using npm; inspect dependency compatibility and audit output.
+- [ ] Require a green run on the exact combined integration head after the lockfile fix.
+- [ ] Remove the unused SubscriptionInput import warning and require warning-clean ESLint output.
+- [ ] Reconcile PRs #5–#8 deliberately; verify exact head/base ancestry and avoid duplicate commits.
+- [ ] Enable appropriate branch protection, required status checks, and independent review on main and integration branch.
+- [ ] Obtain independent human review of PR #1 and the combined release candidate.
 
 ## Phase 1 — Personal subscription workspace
 
-- [x] Route signed-in users to the interactive dashboard and load their own rows.
-- [x] Add authenticated create, update, delete, search, and filter workflows.
-- [x] Persist records in a dedicated personal table rather than reusing the workspace schema.
-- [x] Add owner-scoped SELECT / INSERT / UPDATE / DELETE RLS policies.
-- [x] Add one-time legacy browser import and JSON export.
-- [x] Add parser regression coverage and preserve local data when browser storage is unavailable.
-- [x] Make legacy-import retries idempotent with stable account-scoped row IDs and conflict-safe inserts.
+- [x] Protected dashboard loads the signed-in user's personal subscription rows.
+- [x] Authenticated create, update, delete, search, and filter workflows.
+- [x] Dedicated personal table and owner-scoped SELECT / INSERT / UPDATE / DELETE RLS policies.
+- [x] One-time legacy browser import and JSON export.
+- [x] Parser validation, payload/batch limits, and local-data preservation on failed import.
+- [x] Retry-safe deterministic legacy IDs and conflict-safe inserts.
+- [x] Integer-minor-unit financial aggregation and date-only renewal calculations with timezone regression coverage.
 - [ ] Complete real-browser CRUD and session-isolation tests using two independent accounts.
+- [ ] Verify signup, email confirmation, login, refresh, logout, password recovery, and expired links in a real browser.
 - [ ] Verify accessibility and responsive behavior across phone, tablet, and desktop.
 
 ## Phase 2 — Authentication and operational security
 
-- [ ] Verify signup, email confirmation, login, refresh, logout, password recovery, and expired links in a real browser.
+- [ ] Verify Auth flows and owner isolation against the protected Preview.
 - [ ] Enable leaked-password protection if supported by the active Supabase plan.
-- [ ] Review and resolve or explicitly accept the Vercel OWASP Core Ruleset plan limitation.
-- [ ] Review the `unrs-resolver` install-script approval warning before changing package policy.
+- [ ] Review/accept the Vercel OWASP Core Ruleset plan limitation.
+- [ ] Review the unrs-resolver install-script approval warning.
 - [ ] Confirm backups/PITR, retention, monitoring, and incident-response procedures.
+- [ ] Verify production deployment and rollback procedures without promoting unreviewed code.
 
 ## Phase 3 — Subscription intelligence
 
-- [ ] Make inactivity thresholds configurable and let users dismiss/confirm signals.
+- [ ] Make inactivity thresholds configurable and allow users to dismiss/confirm signals.
 - [ ] Improve overlap categories and support user-defined grouping.
 - [ ] Add multi-currency storage and explicit conversion/reporting rules.
-- [ ] Add timezone-aware renewal presentation.
-- [ ] Add notification delivery only after a trusted provider, consent model, and delivery monitoring are defined.
+- [ ] Add timezone-aware renewal presentation and notification preferences.
+- [ ] Add notification delivery only after provider, consent, and delivery monitoring are defined.
 
 ## Phase 4 — B2B entitlement engine
 
@@ -53,4 +62,4 @@
 
 ## Release criteria
 
-Do not call a release production-ready until the final PR has independent review, automated checks pass, authenticated browser journeys and RLS boundaries are tested, Auth security settings are addressed, secrets are protected, and the production deployment is explicitly verified.
+Do not call a release production-ready until the final combined PR head has independent review, branch protections and required checks are active, CI passes without warnings or known vulnerabilities, authenticated browser journeys and RLS boundaries are tested, Auth security settings are addressed, secrets are protected, and the production deployment is explicitly verified.
