@@ -1,17 +1,18 @@
 # SubscriptIQ Roadmap
 
-Last repository audit: 17 December 2026.
+Last repository audit: 18 December 2026.
 
 ## Phase 0 — Integration and release hardening
 
-- [x] Upgrade Next.js and matching `eslint-config-next` to 16.5.1.
-- [x] Patch audited `cross-spawn` and `minimatch` dependencies without force upgrades.
+- [x] Upgrade Next.js and matching eslint-config-next to 16.5.1.
+- [x] Patch previously audited cross-spawn and minimatch dependencies.
 - [x] Add regression tests, route type generation, TypeScript, ESLint, production build, and moderate-level npm audit to CI.
-- [x] Add browser security headers.
-- [ ] Reconcile PR #5's Node 24 GitHub Actions runtime update with the integration branch; confirm the final workflow no longer emits Node 20 deprecation warnings.
-- [ ] Remove the unused `SubscriptionInput` import warning in `dashboard-client.tsx` and require a warning-clean lint run.
-- [ ] Reconcile PRs #5–#8 into the integration line deliberately; confirm final combined-head checks.
-- [ ] Enable branch protection / required review and status checks on `main` and the integration branch before release.
+- [x] Integrate Node 24 GitHub Actions runtime pins on the application integration head.
+- [ ] Fix the newly discovered semver advisory in the lockfile: update resolved 6.x to at least 6.3.2 and 7.x to at least 7.8.6 using npm; inspect dependency compatibility and audit output.
+- [ ] Require a green run on the exact combined integration head after the lockfile fix.
+- [ ] Remove the unused SubscriptionInput import warning and require warning-clean ESLint output.
+- [ ] Reconcile PRs #5–#8 deliberately; verify exact head/base ancestry and avoid duplicate commits.
+- [ ] Enable appropriate branch protection, required status checks, and independent review on main and integration branch.
 - [ ] Obtain independent human review of PR #1 and the combined release candidate.
 
 ## Phase 1 — Personal subscription workspace
@@ -31,18 +32,18 @@ Last repository audit: 17 December 2026.
 
 - [ ] Verify Auth flows and owner isolation against the protected Preview.
 - [ ] Enable leaked-password protection if supported by the active Supabase plan.
-- [ ] Review and resolve or explicitly accept the Vercel OWASP Core Ruleset plan limitation.
-- [ ] Review the `unrs-resolver` install-script approval warning before changing package policy.
+- [ ] Review/accept the Vercel OWASP Core Ruleset plan limitation.
+- [ ] Review the unrs-resolver install-script approval warning.
 - [ ] Confirm backups/PITR, retention, monitoring, and incident-response procedures.
 - [ ] Verify production deployment and rollback procedures without promoting unreviewed code.
 
 ## Phase 3 — Subscription intelligence
 
-- [ ] Make inactivity thresholds configurable and let users dismiss/confirm signals.
+- [ ] Make inactivity thresholds configurable and allow users to dismiss/confirm signals.
 - [ ] Improve overlap categories and support user-defined grouping.
 - [ ] Add multi-currency storage and explicit conversion/reporting rules.
 - [ ] Add timezone-aware renewal presentation and notification preferences.
-- [ ] Add notification delivery only after a trusted provider, consent model, and delivery monitoring are defined.
+- [ ] Add notification delivery only after provider, consent, and delivery monitoring are defined.
 
 ## Phase 4 — B2B entitlement engine
 
@@ -61,4 +62,4 @@ Last repository audit: 17 December 2026.
 
 ## Release criteria
 
-Do not call a release production-ready until the final combined PR head has independent review, branch protections and required checks are active, CI passes without warnings, authenticated browser journeys and RLS boundaries are tested, Auth security settings are addressed, secrets are protected, and the production deployment is explicitly verified.
+Do not call a release production-ready until the final combined PR head has independent review, branch protections and required checks are active, CI passes without warnings or known vulnerabilities, authenticated browser journeys and RLS boundaries are tested, Auth security settings are addressed, secrets are protected, and the production deployment is explicitly verified.
