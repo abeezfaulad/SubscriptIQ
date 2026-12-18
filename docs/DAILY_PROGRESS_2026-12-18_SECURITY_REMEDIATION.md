@@ -21,7 +21,9 @@
 
 ## Verification evidence
 
-PR #9 head: `5049243eb2c661c36554fd7ee77c560db8fa8b34`.
+Application-fix commit: `5049243eb2c661c36554fd7ee77c560db8fa8b34`.
+
+Current PR #9 head: `1b6882b062dd17cc8d83788a006f4469e4f4efae`. All commits after the application-fix commit update documentation only; no application or dependency files changed after the passing run.
 
 GitHub Actions run #67: https://github.com/abeezfaulad/SubscriptIQ/actions/runs/50238044682
 
