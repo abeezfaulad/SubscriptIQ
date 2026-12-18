@@ -20,7 +20,7 @@ Last live repository and CI review: 18 December 2026.
 - Default branch: `main`, HEAD `4cd451402cc6189dbcdc83d7f0e8ac052ab93730`.
 - Application integration branch: `feat/full-stack-subscription-workspace`, HEAD `ac0c02f00a3b1f4ca49abed24ebc204b5553bc45`.
 - PR #1 remains open and draft, targeting `main`.
-- PR #9 is the current security-remediation PR, targeting the application integration branch. Its head is `5049243eb2c661c36554fd7ee77c560db8fa8b34`.
+- PR #9 is the current security-remediation PR, targeting the application integration branch. Its current head is `1b6882b062dd17cc8d83788a006f4469e4f4efae`; the application-code fix was committed at `5049243eb2c661c36554fd7ee77c560db8fa8b34` and later PR commits are documentation-only.
 - PR #9's GitHub Actions run #67 (run ID `50238044682`) completed successfully: clean `npm ci`, 21/21 regression tests, Next.js route type generation, TypeScript, ESLint without the previously reported unused-import warning, production build, and `npm audit --audit-level=moderate` with 0 vulnerabilities.
 - npm still emits an upstream deprecation notice for the installed ESLint 9.39.5 package; it did not fail lint or CI and should be reviewed as a separate maintenance update.
 - The Vercel Preview for application-fix commit `5049243eb2c661c36554fd7ee77c560db8fa8b34` is READY at `https://subscriptiq-9tsbtn4ln-abeezfaulad-5356.vercel.app`. Later documentation-only commits triggered additional Preview builds; the application-fix Preview remains READY. No authenticated browser E2E is claimed.
