@@ -3,7 +3,7 @@ import "./dashboard.css";
 import { useMemo, useState, type FormEvent } from "react";
 import { logout } from "../login/actions";
 import { createSubscription, deleteSubscription, updateSubscription, importLegacySubscriptions } from "./actions";
-import type { Subscription, SubscriptionInput, SubscriptionStatus, BillingCycle } from "../../lib/subscriptions";
+import type { Subscription, SubscriptionStatus, BillingCycle } from "../../lib/subscriptions";
 import { annualizedSpendMinorUnits, formatInrMinorUnits, monthlyEquivalentMinorUnits, sumMonthlyEquivalentMinorUnits } from "../../lib/financial.mjs";
 import { addDaysToDateOnly, dateOnlyDisplayParts, daysBetweenDateOnly, formatDateOnly, todayDateOnly } from "../../lib/date-only.mjs";
 import { parseLegacySubscriptions } from "../../lib/legacy-storage.mjs";

@@ -4,7 +4,7 @@
 
 SubscriptIQ helps people understand recurring subscriptions, identify potentially wasted spending, compare overlapping services, plan renewals, and estimate savings. Its business-facing direction adds subscription plans and feature entitlements for SaaS providers.
 
-> **Project status (13 December 2026):** The personal workspace is implemented on the feature branch with authenticated subscription CRUD, owner-scoped RLS, legacy browser import/export, and dependency hardening. The connected SubscriptIQ Supabase project is active; live inspection confirmed the three recorded migrations and RLS enabled on all eight public tables. The latest import follow-up adds account-scoped deterministic IDs so retrying the same legacy payload does not create duplicate rows, plus regression tests in GitHub Actions. Run #48 passed tests, route type generation, TypeScript, ESLint, production build, and `npm audit --audit-level=moderate` (0 vulnerabilities). Authenticated browser journeys and independent review remain release gates. Supabase leaked-password protection is currently disabled; Vercel's OWASP Core Ruleset remains plan-limited. Organization billing, production B2B entitlements, and provider-side integrations remain future work.
+> **Project status (18 December 2026):** The personal subscription workspace is implemented on the feature branch with authenticated CRUD, owner-scoped RLS, legacy import/export, exact minor-unit financial calculations, and date-only renewal handling. PR #1 records that the connected Supabase project has the three required migrations applied, all eight public tables have RLS enabled, and database-level two-account write-isolation tests passed with rolled-back fixtures. Integration CI run #66 exposed a newly published semver ReDoS advisory; PR #9 updates the two vulnerable lockfile resolutions (6.3.1 → 6.3.2 and 7.8.5 → 7.8.6) and removes an unused dashboard type import. GitHub Actions run #67 passed all 21 regression tests, route type generation, TypeScript, warning-free ESLint, production build, and moderate-level npm audit (0 vulnerabilities) on application-code commit `5049243eb2c661c36554fd7ee77c560db8fa8b34` (the current PR #9 head is `1b6882b062dd17cc8d83788a006f4469e4f4efae`; subsequent commits only update documentation). The Vercel Preview for the application-fix commit `5049243eb2c661c36554fd7ee77c560db8fa8b34` reached READY at `https://subscriptiq-9tsbtn4ln-abeezfaulad-5356.vercel.app`. It is SSO-protected and is not a production deployment. Production still serves the older `main` commit. Real-browser Auth journeys, accessible UI review, independent human review, and final production release remain gates. Supabase leaked-password protection remains disabled according to PR #1's recorded security review; Vercel OWASP Core Ruleset enforcement is plan-limited. Organization billing, production B2B entitlements, and provider integrations remain future work.
 
 ## Product areas
 
@@ -29,7 +29,7 @@ SubscriptIQ helps people understand recurring subscriptions, identify potentiall
 
 ```bash
 cd web
-npm install
+npm ci
 npm run dev
 ```
 
@@ -41,9 +41,13 @@ Run these before committing:
 
 ```bash
 cd web
+npm ci
+npm test
 npx next typegen
 npx tsc --noEmit
+npm run lint
 npm run build
+npm audit --audit-level=moderate
 git diff --check
 ```
 

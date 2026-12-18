@@ -33,3 +33,8 @@ Only the publishable key belongs in browser-visible configuration. Never expose 
 ## Verification still required
 
 After applying the personal-table migration, test two separate user accounts and confirm that each can only read, create, update, and delete its own records. Also verify signup/confirmation, dashboard CRUD, export behavior, and that workspace members can read only their own workspace's records. Do not claim two-account isolation until the tests are actually run.
+
+
+## Dependency-only security update (18 December 2026)
+
+PR #9 updates npm lockfile resolutions for semver 6.3.1 → 6.3.2 and 7.8.5 → 7.8.6. This change does not alter the database schema and requires no Supabase migration. For an existing connected project, do not reapply the three recorded migrations merely because this dependency update is deployed. For a fresh project, follow the migration order above and verify remote migration history and owner-scoped RLS before enabling user traffic. GitHub Actions run #67 passed the full configured application workflow, including npm audit with zero vulnerabilities.
