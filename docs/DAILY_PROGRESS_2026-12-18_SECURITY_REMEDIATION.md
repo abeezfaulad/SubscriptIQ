@@ -42,8 +42,9 @@ One non-blocking npm warning remains: installed `eslint@9.39.5` is reported depr
 
 ## Vercel status
 
-- Preview for PR #9 head `5049243...` was QUEUED/BUILDING during the last status checks.
-- The preceding PR #9 commit's Preview `subscriptiq-nxv3vd0qs-abeezfaulad-5356.vercel.app` reached READY.
+- Preview for application-fix commit `5049243eb2c661c36554fd7ee77c560db8fa8b34` reached READY: https://subscriptiq-9tsbtn4ln-abeezfaulad-5356.vercel.app
+- The preceding lockfile-only commit's Preview `subscriptiq-nxv3vd0qs-abeezfaulad-5356.vercel.app` also reached READY.
+- Later documentation-only commits triggered additional queued/building Preview deployments; they do not change the already-verified application code commit.
 - Project SSO protection is enabled. No authenticated browser E2E or visual review is claimed.
 - Current production deployment remains attached to `main` commit `4cd451402cc6189dbcdc83d7f0e8ac052ab93730`; the security fix is not production deployed.
 - Runtime error aggregation over the previous 24 hours returned no runtime errors. This is not a substitute for browser or Auth testing.
