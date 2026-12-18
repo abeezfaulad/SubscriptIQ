@@ -41,3 +41,11 @@ Last live repository and CI review: 18 December 2026.
 ## Verification policy
 
 A feature is complete only when code, automated checks, runtime behavior, and relevant authorization/data boundaries have been tested. A passing build or READY Preview alone is not authenticated runtime or production verification. Do not apply migrations, change production data/secrets, disable Preview protection, merge, or promote to production without the required review and release authorization.
+
+
+## Accessibility follow-up — 18 December 2026
+
+- The subscription editor now uses the native HTML `<dialog>` modal API rather than a custom `div[role=dialog]` overlay.
+- Browser modal behavior provides focus containment and background inertness; the service-name field receives initial focus; Escape and backdrop clicks dismiss the editor; effect cleanup closes the dialog to invoke native focus restoration.
+- Regression checks verify the native dialog lifecycle contract and backdrop styling. GitHub Actions run #71 passed 23/23 tests, route type generation, TypeScript, ESLint, production build, and moderate-level npm audit (0 vulnerabilities).
+- Vercel Preview for code commit `a8bfd902d57a6a04ec03450dfdbff674416e8aa8` reached READY. The Preview is SSO-protected; actual keyboard navigation, screen-reader announcements, focus restoration in supported browsers, and mobile assistive-technology behavior still need human verification. Automated static regression tests are not a substitute for that review.
